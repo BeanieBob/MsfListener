@@ -1,0 +1,40 @@
+# Custom Data Type / Enum Name (Turns Orange)
+SuccessCallback	KEYWORD1
+ListeningState	KEYWORD1
+MsfData	KEYWORD1
+MsfDataPacket	KEYWORD1
+MsfListener	KEYWORD1
+
+# Public Methods (Turn Orange)
+setData	KEYWORD2
+parityCheck	KEYWORD2
+getYear	KEYWORD2
+getMonth	KEYWORD2
+getDay	KEYWORD2
+getDayOfWeek	KEYWORD2
+getHour	KEYWORD2
+getMinute	KEYWORD2
+getDaylightSavingTimeFlag	KEYWORD2
+getDaylightSavingTimeChangePending	KEYWORD2
+getTimeInfo	KEYWORD2
+getEpochTimestamp	KEYWORD2
+getDayOfYear	KEYWORD2
+sfListener	KEYWORD2
+setEnablePin	KEYWORD2
+setMonitorPin	KEYWORD2
+setSyncPin	KEYWORD2
+grab	KEYWORD2
+getData	KEYWORD2
+getTimeInfo	KEYWORD2
+getEpochTimestamp	KEYWORD2
+getAttemptNumber	KEYWORD2
+stopListening	KEYWORD2
+getCleanedSignal	KEYWORD2
+getSyncStatus	KEYWORD2
+
+# Enum Constants / States (Turn Blue)
+StateDisabled	LITERAL1
+StateSeeking	LITERAL1
+StateReading	LITERAL1
+StateValidating	LITERAL1
+StateDataReady	LITERAL1
