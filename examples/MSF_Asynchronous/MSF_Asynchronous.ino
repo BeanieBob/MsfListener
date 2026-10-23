@@ -76,8 +76,8 @@ MsfListener msfListener(SIGNAL_PIN, true);
 const uint8_t maxAttempts = 3;
 bool grabInProgress = false;
 bool grabSuccess = false;
-bool previousSyncStatus = false;
-bool syncStatus = false;
+bool previousTrackingStatus = false;
+bool trackingStatus = false;
 bool previousSignalLevel = false;
 bool signalLevel = true;
 
@@ -107,16 +107,16 @@ void loop() {
 
    // Visually display progress of time data grab  
     while(grabInProgress) {
-       previousSyncStatus = syncStatus;
-       syncStatus = msfListener.getSyncStatus();
+       previousTrackingStatus = trackingStatus;
+       trackingStatus = msfListener.getTrackingStatus();
        previousSignalLevel = signalLevel;
        signalLevel = msfListener.getCleanedSignal();
-       if (previousSyncStatus != syncStatus) Serial.println(); // Sync status change
+       if (previousTrackingStatus != trackingStatus) Serial.println(); // Tracking status change
        
        // To periodically record progress, only print a character on low edge of signal
        // Print "..." until a minute-sync is found, then print ">>>"
        if (signalLevel || (previousSignalLevel == signalLevel)) continue;
-       char progressChar = syncStatus ? '>' : '.';
+       char progressChar = trackingStatus ? '>' : '.';
        Serial.print(progressChar);
        delay(100);
     }

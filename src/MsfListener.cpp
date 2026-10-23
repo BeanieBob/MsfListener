@@ -108,7 +108,7 @@ bool MsfListener::getCleanedSignal()
   return this->_filteredSignal;
 }
 
-bool MsfListener::getSyncStatus()
+bool MsfListener::getTrackingStatus()
 {
   return this->_packetSynced;
 }

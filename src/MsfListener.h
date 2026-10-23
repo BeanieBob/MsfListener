@@ -128,7 +128,7 @@ class MsfListener
      * False if the minute marker has not yet been detected, or if there has been a packet error since the last 
      * successful sync
      */
-    bool getSyncStatus();
+    bool getTrackingStatus();
 
     /**
      * @brief System plumbing to control operation of the timing interupt required for signal sampling
