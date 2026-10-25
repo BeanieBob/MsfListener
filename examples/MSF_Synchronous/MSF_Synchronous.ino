@@ -36,27 +36,25 @@
 
 */
 
-#include <avr/io.h>
 #include <MsfListener.h>
 
 // Set this to the pin used for the MSF signal
-#define SIGNAL_PIN PD2  
+const int8_t SIGNAL_PIN = 2;
 
-const char day_0[] PROGMEM = "   Sunday";
-const char day_1[] PROGMEM = "   Monday";
-const char day_2[] PROGMEM = "  Tuesday";
-const char day_3[] PROGMEM = "Wednesday";
-const char day_4[] PROGMEM = " Thursday";
-const char day_5[] PROGMEM = "   Friday";
-const char day_6[] PROGMEM = " Saturday";
 const char* const WEEKDAYS[] = {
-  day_0, day_1, day_2, day_3, day_4, day_5, day_6
+  "   Sunday",
+  "   Monday",
+  "  Tuesday",
+  "Wednesday",
+  " Thursday",
+  "   Friday",
+  " Saturday"
 };
 
 void displayMsfData(MsfData msfData){
     char datestring[40];
-    snprintf_P(datestring, 40,
-      PSTR("%16S, %02u/%02u/%04u %02u:%02u:%02u"),
+    snprintf(datestring, sizeof(datestring),
+      "%16s, %02u/%02u/%04u %02u:%02u:%02u",
       WEEKDAYS[msfData.dayOfWeek],
       msfData.dayOfMonth, msfData.month, msfData.year, 
       msfData.hour, msfData.minute, 0 );

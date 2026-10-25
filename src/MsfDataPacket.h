@@ -114,8 +114,8 @@ public:
     uint16_t getDayOfYear();
 
 private:
-    bool _A[60];
-    bool _B[60];
+    bool _bufferA[60];
+    bool _bufferB[60];
     time_t _cachedEpochValue = 0;
 
     uint16_t getBcdValueFromStreamA(uint8_t leastSignificantBitIndex, uint8_t length = 4);

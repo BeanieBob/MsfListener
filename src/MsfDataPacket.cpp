@@ -9,23 +9,23 @@
 const uint16_t CENTURY = 2000;
 
 void MsfDataPacket::setData(bool a[], bool b[]) {
-    memcpy(this->_A, a, 60 * sizeof(bool));
-    memcpy(this->_B, b, 60 * sizeof(bool));
+    memcpy(this->_bufferA, a, 60 * sizeof(bool));
+    memcpy(this->_bufferB, b, 60 * sizeof(bool));
 
 }
 
 bool MsfDataPacket::parityCheck() {
     // Year Parity
-    if (!(this->getParityStatus(24,8) ^ this->_B[54]))
+    if (!(this->getParityStatus(24,8) ^ this->_bufferB[54]))
       return false;
     // Date Parity
-    if (!(this->getParityStatus(35,11) ^ this->_B[55]))
+    if (!(this->getParityStatus(35,11) ^ this->_bufferB[55]))
       return false;
     // Day of week Parity
-    if (!(this->getParityStatus(38,3) ^ this->_B[56]))
+    if (!(this->getParityStatus(38,3) ^ this->_bufferB[56]))
       return false;
     // Time Parity
-    if (!(this->getParityStatus(51,13) ^ this->_B[57]))
+    if (!(this->getParityStatus(51,13) ^ this->_bufferB[57]))
       return false;    
 
     return true;
@@ -56,19 +56,14 @@ uint8_t MsfDataPacket::getMinute() {
 }
 
 bool MsfDataPacket::getDaylightSavingTimeFlag(){
-    return this->_B[58];
+    return this->_bufferB[58];
 }
 
 bool MsfDataPacket::getDaylightSavingTimeChangePending(){
-    return this->_B[53];
+    return this->_bufferB[53];
 }
 
-tm MsfDataPacket::getTimeInfo() {  
-
-    // Time zone is GMT+0, DST offset will be provided in seconds
-    set_zone(0);
-    set_dst(NULL);
-
+tm MsfDataPacket::getTimeInfo() {
     tm timeinfo;
     timeinfo.tm_year = this->getYear() - 1900; // Years since 1900
     timeinfo.tm_mon  = this->getMonth() - 1; //  Months since January (0-11)
@@ -76,6 +71,7 @@ tm MsfDataPacket::getTimeInfo() {
     timeinfo.tm_hour = this->getHour();
     timeinfo.tm_min  = this->getMinute();
     timeinfo.tm_sec  = 0;
+    // Time zone is GMT+0, DST offset is provided in seconds
     timeinfo.tm_isdst = this->getDaylightSavingTimeFlag() ? 3600:0;
     this->_cachedEpochValue =  mktime(&timeinfo); // This will populate remaining fields and return epoch value
     return timeinfo;
@@ -83,28 +79,32 @@ tm MsfDataPacket::getTimeInfo() {
 
 time_t MsfDataPacket::getEpochTimestamp() {    
     this->getTimeInfo();
-    // TODO: Check if this is just required for AVR or is this offset always right
+
+  #ifdef ARDUINO_ARCH_AVR
     return this->_cachedEpochValue + UNIX_OFFSET;
+  #endif
+  
+    return this->_cachedEpochValue;
 }
 
 uint16_t MsfDataPacket::getDayOfYear() {
     return this->getTimeInfo().tm_yday;
 }
 
-uint16_t MsfDataPacket::getBcdValueFromStreamA(uint8_t leastSignificantBitIndex, uint8_t length = 4) {
+uint16_t MsfDataPacket::getBcdValueFromStreamA(uint8_t leastSignificantBitIndex, uint8_t length) {
     uint8_t value = 0;
     for (uint8_t i = 0; i < length; i++){
         uint8_t bcdPosition = i % 4; 
         uint8_t bcdWeight = i > 3 ? 10 : 1;
-        value +=  (this->_A[leastSignificantBitIndex-i] ? 1 << bcdPosition : 0) * bcdWeight;
+        value +=  (this->_bufferA[leastSignificantBitIndex-i] ? 1 << bcdPosition : 0) * bcdWeight;
     }
     return value;
 }
 
-bool MsfDataPacket::getParityStatus(uint8_t leastSignificantBitIndex, uint8_t length = 4) {
+bool MsfDataPacket::getParityStatus(uint8_t leastSignificantBitIndex, uint8_t length) {
     bool value = false;
     for (uint8_t i = 0; i < length; i++){
-        value ^=  this->_A[leastSignificantBitIndex-i];
+        value ^=  this->_bufferA[leastSignificantBitIndex-i];
     }
     return value;
 }

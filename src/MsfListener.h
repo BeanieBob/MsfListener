@@ -176,17 +176,6 @@ class MsfListener
     bool _bit_B_buffer[60];
 
     void setupIO();
-
-#if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega2560__)
-    void setupAVR();
-#endif
-
-#if defined(ESP32)
-    void setupESP32();
-#endif
-
-#if defined(CORE_TEENSY)
-    void setupTeensy();
-#endif
+    void setupTimeZone();
 
 };

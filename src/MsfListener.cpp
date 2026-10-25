@@ -6,9 +6,80 @@
  */
 
 #include "Arduino.h"
-#include <avr/io.h>
 #include "MsfListener.h"
 #include "MsfDataPacket.h"
+
+/**************************** Harware specific setups ***********************************/
+
+#if defined(__AVR__)
+
+void setupAVR() {
+  cli(); // Clear global interrupts
+  TCCR1A = 0;
+  TCCR1B = 0;
+  TCNT1 = 0;
+  TCCR1B |= (1 << WGM12);              // Clear Timer on Compare
+  TCCR1B |= (1 << CS11) | (1 << CS10); // Prescaler = 64
+  OCR1A = 249;                         // 1ms @ 16MHz: (16000000 / (64 * 1000)) - 1 = 249
+  TIFR1 |= (1 << OCF1A);               // Clear pending
+  TIMSK1 |= (1 << OCIE1A);             // Enable Timer 1 Interrupt
+  sei();                               // Enable global interrupts
+}
+
+ISR(TIMER1_COMPA_vect)
+{
+  MsfListener::__tickAt1KHz();
+}
+
+#elif defined(ARDUINO_ARCH_ESP32)
+
+static hw_timer_t *timer = NULL;
+
+// The ISR function must have the ARDUINO_ISR_ATTR attribute 
+// to ensure the code resides in the fast IRAM memory.
+void ARDUINO_ISR_ATTR onTimer() {
+  MsfListener::__tickAt1KHz();
+}
+
+void setupESP32() {
+
+
+  // Alternaive implementation to check  ... 
+  // 1. Initialize timer 0, prescaler 80 (ESP32 clock is 80MHz, so 80MHz/80 = 1,000,000 ticks/sec)
+  // 2. Count up (true)
+  //timer = timerBegin(0, 80, true);
+
+  // Attach the onTimer function to our timer
+  //timerAttachInterrupt(timer, &MsfListener::__tickAt1KHz(), true);
+
+  // Set alarm to trigger every 1,000 ticks (1,000 ticks = 1 ms)
+  // Repeat the alarm (true)
+  //timerAlarmWrite(timer, 1000, true);
+
+  // Start the alarm
+  //timerAlarmEnable(timer);  
+
+  // Configure timer at 1 MHz base (1 tick = 1 microsecond)
+  timer = timerBegin(1000000);
+  timerAttachInterrupt(timer, &MsfListener::__tickAt1KHz);
+
+  // 1000 microseconds = 1 millisecond interval (1 kHz frequency)
+  timerAlarm(timer, 1000, true, 0);
+}
+
+#elif defined(CORE_TEENSY) || defined(ARDUINO_ARCH_ARM)
+
+IntervalTimer _1KHzTimer;
+
+void setupTeensy() {
+    // Allocate a hardware timer to trigger every 1000 microseconds (1 ms)
+    _1KHzTimer.begin(MsfListener::__tickAt1KHz, 1000); 
+}
+
+#endif
+
+/****************************************************************************************/
+
 
 const uint8_t LEVEL_BUFFER = 20;
 const uint8_t HYSTERESIS = 20;
@@ -58,12 +129,13 @@ void MsfListener::setSyncPin(uint8_t syncPin)
 void MsfListener::startListening()
 {
   this->setupIO();
+  this->setupTimeZone();
 
 #if defined(__AVR__)
   setupAVR();
-#elif defined(ESP32)
+#elif defined(ARDUINO_ARCH_ESP32)
   setupESP32();
-#elif defined(CORE_TEENSY)
+#elif defined(CORE_TEENSY) || defined(ARDUINO_ARCH_ARM)
   setupTeensy();
 #else
   #error "Not supported on this platform"
@@ -79,11 +151,11 @@ void MsfListener::stopListening()
 
 #if defined(__AVR__)
   TIMSK1 &= ~(1 << OCIE1A); // Disable Timer 1 Interrupt
-#elif defined(ESP32)
+#elif defined(ARDUINO_ARCH_ESP32)
   // TODO: TEST THIS ON ESP32
   // TODO: stop the timer and detach the interrupt
   timerDetachInterrupt(timer);
-#elif defined(CORE_TEENSY)
+#elif defined(CORE_TEENSY) || defined(ARDUINO_ARCH_ARM)
   // TODO: TEST THIS ON TEENSY
   // TODO: stop the timer and detach the interrupt
   _1KHzTimer.end(); 
@@ -276,8 +348,10 @@ void MsfListener::takeSample()
     {
     case 3:
       this->_bit_B_buffer[this->_secondIndex] = true;
+      [[fallthrough]];
     case 2:
       this->_bit_A_buffer[this->_secondIndex] = true;
+      [[fallthrough]];
     case 1:
       this->_currentState = StateSeeking;
       break;
@@ -307,7 +381,7 @@ void MsfListener::takeSample()
           this->_successCallback(false);
         }
       } else {
-        this->_attemptNumber++;
+        this->_attemptNumber = this->_attemptNumber + 1;
       }
       break;
     }
@@ -322,7 +396,7 @@ void MsfListener::takeSample()
       }
     }
     break;
-  case StateDataReady:
+  case StateDataReady: {
     this->_validityCountdown--;
     const int16_t syncTimeStart = VALIDITY_WINDOW - MINUTE_MARK_LEAD_PERIOD;
     const int16_t syncTimeEnd = VALIDITY_WINDOW - MINUTE_MARK_LEAD_PERIOD - SYNC_PULSE_LENGTH;
@@ -338,12 +412,12 @@ void MsfListener::takeSample()
       this->stopListening();
     }
     break;
+  }
+  case StateDisabled: break;
   default:
     break;
   }
 }
-
-// ---------- Hardware Setups ----------
 
 void MsfListener::setupIO() {
   pinMode(this->_signalPin, INPUT);
@@ -372,78 +446,14 @@ void MsfListener::setupIO() {
   }
 }
 
-#if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega2560__)
-
-void MsfListener::setupAVR() {
-  cli(); // Clear global interrupts
-  TCCR1A = 0;
-  TCCR1B = 0;
-  TCNT1 = 0;
-  TCCR1B |= (1 << WGM12);              // Clear Timer on Compare
-  TCCR1B |= (1 << CS11) | (1 << CS10); // Prescaler = 64
-  OCR1A = 249;                         // 1ms @ 16MHz: (16000000 / (64 * 1000)) - 1 = 249
-  TIFR1 |= (1 << OCF1A);               // Clear pending
-  TIMSK1 |= (1 << OCIE1A);             // Enable Timer 1 Interrupt
-  sei();                               // Enable global interrupts
-}
-
-ISR(TIMER1_COMPA_vect)
-{
-  MsfListener::__tickAt1KHz();
-}
-
+void MsfListener::setupTimeZone(){
+#if defined(ARDUINO_ARCH_AVR)
+  set_zone(0);
+  set_dst(NULL);
+#elif defined(ARDUINO_ARCH_ESP32)
+  setenv("TZ", "UTC0", 1); 
+  tzset(); 
+#elif defined(TEENSY_CORE) || defined(ARDUINO_ARCH_ARM)
+  // Default is UTC
 #endif
-
-#if defined(ESP32)
-
-// ESP32 timer pointer
-hw_timer_t * timer = NULL;
-
-// The ISR function must have the ARDUINO_ISR_ATTR attribute 
-// to ensure the code resides in the fast IRAM memory.
-void ARDUINO_ISR_ATTR onTimer() {
-  MsfListener::__tickAt1KHz();
 }
-
-void setupESP32() {
-
-
-  // Suggestion (2)
-  // 1. Initialize timer 0, prescaler 80 (ESP32 clock is 80MHz, so 80MHz/80 = 1,000,000 ticks/sec)
-  // 2. Count up (true)
-  timer = timerBegin(0, 80, true);
-
-  // Attach the onTimer function to our timer
-  timerAttachInterrupt(timer, &MsfListener::__tickAt1KHz(), true);
-
-  // Set alarm to trigger every 1,000 ticks (1,000 ticks = 1 ms)
-  // Repeat the alarm (true)
-  timerAlarmWrite(timer, 1000, true);
-
-  // Start the alarm
-  timerAlarmEnable(timer);
-
-  // Suggestion (1)
-  // TODO: Use signalPin to set up ESP32 pin mode
-  static hw_timer_t *timer = NULL;
-
-  // Configure timer at 1 MHz base (1 tick = 1 microsecond)
-  timer = timerBegin(1000000);
-  timerAttachInterrupt(timer, &MsfListener::__tickAt1KHz());
-
-  // 1000 microseconds = 1 millisecond interval (1 kHz frequency)
-  timerAlarm(timer, 1000, true, 0);
-}
-
-#endif
-
-#if defined(CORE_TEENSY)
-
-IntervalTimer _1KHzTimer;
-
-void setupTeensy() {
-    // Allocate a hardware timer to trigger every 1000 microseconds (1 ms)
-    _1KHzTimer.begin(MsfListener::__tickAt1KHz, 1000); 
-}
-
-#endif
