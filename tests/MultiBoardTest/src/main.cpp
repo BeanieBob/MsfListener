@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <MsfListener.h>
 #include <RTClib.h>
+#include <MsfListener_Hal.h>
 
 #if defined(__AVR_ATmega168P__) || defined(__AVR_ATmega328P__)
 const int8_t SIGNAL_PIN = PD2;
@@ -12,7 +13,9 @@ const int8_t SIGNAL_PIN = 4;  // PG5
 const int8_t ENABLE_PIN = 5;  // PE3
 const int8_t MONITOR_PIN = 6; // PH3
 const int8_t SYNC_PIN = 7;    // PH4
-#elif defined(__AVR_ATtiny1624__) || defined(__AVR_ATtiny3224__)
+#elif defined(__AVR_ATtiny1624__) || defined(__AVR_ATtiny3224__) || \
+defined(__AVR_ATtiny1626__) || defined(__AVR_ATtiny3226__) || \
+defined(__AVR_ATtiny1627__) || defined(__AVR_ATtiny3227__)
 // Serial Rx is at Pin_PB3 = Pin6 on 14-package
 // Serial Tx is at Pin_PB2 = Pin7 on 14-package
 // SDA is at Pin_PB1 = Pin8 on 14-package

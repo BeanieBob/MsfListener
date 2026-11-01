@@ -71,6 +71,7 @@ void displayDateTime(DateTime dt){
 MsfListener msfListener(SIGNAL_PIN, true);
 RTC_DS3231 rtc;
 
+bool rtcDetected = false;
 bool dataReady = false;
 bool grabSuccess = false;
 
@@ -83,18 +84,19 @@ void grabCompleted(bool success)
 void setup()
 {
   Serial.begin(115200);
-  if (!rtc.begin())
-  {
-    Serial.println("RTC not detected");
-    while (1)
-      ;
-  }
+  rtcDetected = rtc.begin();
 }
 
 uint8_t msfAlert = 0;
 
 void loop()
 {
+  if (!rtcDetected)
+  {
+    Serial.println(F("RTC not detected"));
+    delay(5000);
+    return;
+  }
 
   // Print RTC Time every 10 seconds
   Serial.print("RTC Date Time: ");

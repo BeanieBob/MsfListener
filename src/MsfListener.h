@@ -176,6 +176,5 @@ class MsfListener
     bool _bit_B_buffer[60];
 
     void setupIO();
-    void setupTimeZone();
 
 };
