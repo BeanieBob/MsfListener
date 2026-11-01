@@ -79,12 +79,13 @@ tm MsfDataPacket::getTimeInfo() {
 
 time_t MsfDataPacket::getEpochTimestamp() {    
     this->getTimeInfo();
+    time_t epochTimestamp = this->_cachedEpochValue;
+ 
+#ifdef UNIX_OFFSET
+    epochTimestamp += UNIX_OFFSET;
+#endif
 
-  #ifdef ARDUINO_ARCH_AVR
-    return this->_cachedEpochValue + UNIX_OFFSET;
-  #endif
-  
-    return this->_cachedEpochValue;
+    return epochTimestamp;
 }
 
 uint16_t MsfDataPacket::getDayOfYear() {

@@ -9,11 +9,23 @@
 #include "MsfListener.h"
 #include "MsfDataPacket.h"
 
+#define UNO_OR_MEGA ( \
+  defined(__AVR_ATmega168P__) || defined(__AVR_ATmega328P__) || \
+  defined(__AVR_ATmega2560__) \
+)
+
+#define TINY2_LARGE ( \
+  defined(__AVR_ATtiny1624__) || defined(__AVR_ATtiny3224__) || \
+  defined(__AVR_ATtiny1626__) || defined(__AVR_ATtiny3226__) || \
+  defined(__AVR_ATtiny1627__) || defined(__AVR_ATtiny3227__)   \
+)
+
 /**************************** Harware specific setups ***********************************/
 
-#if defined(__AVR__)
+#if (UNO_OR_MEGA)
 
-void setupAVR() {
+void setupAVR()
+{
   cli(); // Clear global interrupts
   TCCR1A = 0;
   TCCR1B = 0;
@@ -31,33 +43,52 @@ ISR(TIMER1_COMPA_vect)
   MsfListener::__tickAt1KHz();
 }
 
+#elif (TINY2_LARGE)
+
+void setupATtiny2(){
+    cli();
+    TCB0.CTRLA = 0x00; // Disable
+    TCB0.CTRLB = 0x00; // Set to Periodic Interrupt Mode
+    TCB0.CNT = 0;
+    TCB0.CCMP = 20000; // For 20MHz clock
+    TCB0.INTCTRL = TCB_CAPT_bm; // Enable Capture/Interrupt
+    TCB0.CTRLA = TCB_ENABLE_bm; // Enable Timer with CLK_PER (no prescaler)
+    sei();
+}
+
+ISR(TCB0_INT_vect) {
+  TCB0.INTFLAGS = TCB_CAPT_bm; // Clear interrupt flag
+  MsfListener::__tickAt1KHz();
+}
+
 #elif defined(ARDUINO_ARCH_ESP32)
 
 static hw_timer_t *timer = NULL;
 
-// The ISR function must have the ARDUINO_ISR_ATTR attribute 
+// The ISR function must have the ARDUINO_ISR_ATTR attribute
 // to ensure the code resides in the fast IRAM memory.
-void ARDUINO_ISR_ATTR onTimer() {
+void ARDUINO_ISR_ATTR onTimer()
+{
   MsfListener::__tickAt1KHz();
 }
 
-void setupESP32() {
+void setupESP32()
+{
 
-
-  // Alternaive implementation to check  ... 
+  // Alternative implementation to check  ...
   // 1. Initialize timer 0, prescaler 80 (ESP32 clock is 80MHz, so 80MHz/80 = 1,000,000 ticks/sec)
   // 2. Count up (true)
-  //timer = timerBegin(0, 80, true);
+  // timer = timerBegin(0, 80, true);
 
   // Attach the onTimer function to our timer
-  //timerAttachInterrupt(timer, &MsfListener::__tickAt1KHz(), true);
+  // timerAttachInterrupt(timer, &MsfListener::__tickAt1KHz(), true);
 
   // Set alarm to trigger every 1,000 ticks (1,000 ticks = 1 ms)
   // Repeat the alarm (true)
-  //timerAlarmWrite(timer, 1000, true);
+  // timerAlarmWrite(timer, 1000, true);
 
   // Start the alarm
-  //timerAlarmEnable(timer);  
+  // timerAlarmEnable(timer);
 
   // Configure timer at 1 MHz base (1 tick = 1 microsecond)
   timer = timerBegin(1000000);
@@ -71,15 +102,15 @@ void setupESP32() {
 
 IntervalTimer _1KHzTimer;
 
-void setupTeensy() {
-    // Allocate a hardware timer to trigger every 1000 microseconds (1 ms)
-    _1KHzTimer.begin(MsfListener::__tickAt1KHz, 1000); 
+void setupTeensy()
+{
+  // Allocate a hardware timer to trigger every 1000 microseconds (1 ms)
+  _1KHzTimer.begin(MsfListener::__tickAt1KHz, 1000);
 }
 
 #endif
 
 /****************************************************************************************/
-
 
 const uint8_t LEVEL_BUFFER = 20;
 const uint8_t HYSTERESIS = 20;
@@ -131,14 +162,16 @@ void MsfListener::startListening()
   this->setupIO();
   this->setupTimeZone();
 
-#if defined(__AVR__)
+#if (UNO_OR_MEGA)
   setupAVR();
+#elif (TINY2_LARGE)
+  setupATtiny2();
 #elif defined(ARDUINO_ARCH_ESP32)
   setupESP32();
 #elif defined(CORE_TEENSY) || defined(ARDUINO_ARCH_ARM)
   setupTeensy();
 #else
-  #error "Not supported on this platform"
+#error "Not supported on this platform"
 #endif
 }
 
@@ -149,8 +182,10 @@ void MsfListener::stopListening()
     return; // Already stopped
   }
 
-#if defined(__AVR__)
+#if (UNO_OR_MEGA)
   TIMSK1 &= ~(1 << OCIE1A); // Disable Timer 1 Interrupt
+#elif (TINY2_LARGE)
+  TCB0.CTRLA = 0x00;
 #elif defined(ARDUINO_ARCH_ESP32)
   // TODO: TEST THIS ON ESP32
   // TODO: stop the timer and detach the interrupt
@@ -158,7 +193,7 @@ void MsfListener::stopListening()
 #elif defined(CORE_TEENSY) || defined(ARDUINO_ARCH_ARM)
   // TODO: TEST THIS ON TEENSY
   // TODO: stop the timer and detach the interrupt
-  _1KHzTimer.end(); 
+  _1KHzTimer.end();
 #else
 #error "Not supported on this platform"
 #endif
@@ -248,7 +283,8 @@ time_t MsfListener::getEpochTimestamp()
   return this->getData().epochTimestamp;
 }
 
-uint16_t MsfListener::getAttemptNumber() {
+uint16_t MsfListener::getAttemptNumber()
+{
   return this->_attemptNumber;
 }
 
@@ -370,7 +406,7 @@ void MsfListener::takeSample()
     if (this->_packetErrorDetected)
     {
       this->_packetSynced = false;
-      this->_currentState = StateSeeking;      
+      this->_currentState = StateSeeking;
       bool isLastAttempt = (this->_maxAttempts != 0) &&
                            (this->_attemptNumber == this->_maxAttempts);
       if (isLastAttempt)
@@ -380,7 +416,9 @@ void MsfListener::takeSample()
         {
           this->_successCallback(false);
         }
-      } else {
+      }
+      else
+      {
         this->_attemptNumber = this->_attemptNumber + 1;
       }
       break;
@@ -396,7 +434,8 @@ void MsfListener::takeSample()
       }
     }
     break;
-  case StateDataReady: {
+  case StateDataReady:
+  {
     this->_validityCountdown--;
     const int16_t syncTimeStart = VALIDITY_WINDOW - MINUTE_MARK_LEAD_PERIOD;
     const int16_t syncTimeEnd = VALIDITY_WINDOW - MINUTE_MARK_LEAD_PERIOD - SYNC_PULSE_LENGTH;
@@ -413,13 +452,15 @@ void MsfListener::takeSample()
     }
     break;
   }
-  case StateDisabled: break;
+  case StateDisabled:
+    break;
   default:
     break;
   }
 }
 
-void MsfListener::setupIO() {
+void MsfListener::setupIO()
+{
   pinMode(this->_signalPin, INPUT);
 
   // Set enable as output and make active
@@ -446,13 +487,17 @@ void MsfListener::setupIO() {
   }
 }
 
-void MsfListener::setupTimeZone(){
-#if defined(ARDUINO_ARCH_AVR)
+void MsfListener::setupTimeZone()
+{
+#if (UNO_OR_MEGA)
+  set_zone(0);
+  set_dst(NULL);
+#elif (TINY2_LARGE)
   set_zone(0);
   set_dst(NULL);
 #elif defined(ARDUINO_ARCH_ESP32)
-  setenv("TZ", "UTC0", 1); 
-  tzset(); 
+  setenv("TZ", "UTC0", 1);
+  tzset();
 #elif defined(TEENSY_CORE) || defined(ARDUINO_ARCH_ARM)
   // Default is UTC
 #endif
