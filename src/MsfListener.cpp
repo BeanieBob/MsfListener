@@ -25,7 +25,7 @@ const uint16_t FINAL_PULSE_PERIOD = 100;                      // Pulse period of
 const uint16_t FILTER_LAG_PERIOD = LEVEL_BUFFER + HYSTERESIS; // Lag between original signal and filtered signal
 // MINUTE_MARK_LEAD_PERIOD is the delay between decoding the pulse at second[59] and real time start of the next minute
 const uint16_t MINUTE_MARK_LEAD_PERIOD = 1000 - (FILTER_LAG_PERIOD + FINAL_PULSE_PERIOD + PULSE_END_JITTER);
-const uint8_t SYNC_PULSE_LENGTH = 10;
+const uint8_t SYNC_PULSE_LENGTH = 1;
 
 MsfListener *MsfListener::_instance = nullptr;
 

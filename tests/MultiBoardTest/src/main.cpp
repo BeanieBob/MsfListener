@@ -1,7 +1,6 @@
 #include <Arduino.h>
 #include <MsfListener.h>
 #include <RTClib.h>
-#include <MsfListener_Hal.h>
 
 #if defined(__AVR_ATmega168P__) || defined(__AVR_ATmega328P__)
 const int8_t SIGNAL_PIN = PD2;
@@ -30,10 +29,7 @@ const int8_t ENABLE_PIN = 5;
 const int8_t MONITOR_PIN = 6;
 const int8_t SYNC_PIN = 7;
 #else
-const int8_t SIGNAL_PIN = 2;
-const int8_t ENABLE_PIN = 5;
-const int8_t MONITOR_PIN = 6;
-const int8_t SYNC_PIN = 7;
+#error "Board not supported"
 #endif
 
 const char *const WEEKDAYS[] = {
