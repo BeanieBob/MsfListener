@@ -5,16 +5,18 @@
  * 
  */
 #include "MsfDataPacket.h"
+#include "MsfListener_Hal.h"
+
 
 const uint16_t CENTURY = 2000;
 
-void MsfDataPacket::setData(bool a[], bool b[]) {
+void ISR_ATTR MsfDataPacket::setData(bool a[], bool b[]) {
     memcpy(this->_bufferA, a, 60 * sizeof(bool));
     memcpy(this->_bufferB, b, 60 * sizeof(bool));
 
 }
 
-bool MsfDataPacket::parityCheck() {
+bool ISR_ATTR MsfDataPacket::parityCheck() {
     // Year Parity
     if (!(this->getParityStatus(24,8) ^ this->_bufferB[54]))
       return false;

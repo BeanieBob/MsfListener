@@ -55,26 +55,31 @@ class MsfListener
 
     /**
      * @brief Attempt to grab and decode the latest time signal data. Synchronous and 
-     * asynchronous operation is supported.
+     * asynchronous operation are supported.
      * 
      * @param maxAttempts Sets the maximum number of attempts to obtain valid time data.
      * If set to zero, the number of attempts is not limited.
-     * @param successCallback Optionally the data grab can be made to operate asynchronously when this 
-     * callback is specified. When specified, the call to grab() will be returned immediately. The callback
-     * is subsequently invoked following the first successful data grab or after the last failed attempt.
-     * The success argument is set to reflect the success or otherwise of the acquisition.
+     * @param synchronous The data grab can be made to operate asynchronously when this argument is false,
+     * which is the default behavior. In this mode, the call to grab() will be returned immediately, and
+     * the result can be polled with hasJustCompleted(). When synchronous is set to true, the call to grab()
+     * will block until either a successful data grab is made, or the maximum number of attempts is reached.
      * @return True in both synchronous and asynchronous mode if this method is called within thirty seconds of
-     * a previously successful call to grab(). Also True following a successful grab in sychronous mode
-     * (i.e. successCallback not specified).
+     * a previously successful call to grab(). Also True immediately following a successful grab in sychronous mode.
      * False if called in asynchonous mode later than the aforementioned validity period, or if all attempts
      * failed when in synchronous mode of operation.
-     * @note 1 IMPORTANT: If the callback is defined it must be short and simple to avoid issues with interrupts. 
-     * The recommendation is to have the callback set global flags which are read and acted upon in the main loop.
-     * @note 2 No data acquisition is initiated while the most recent acquisition is still deemed to be valid. This
+     * @note No data acquisition is initiated while the most recent acquisition is still deemed to be valid. This
      * validity period is set at thirty seconds
      * 
      */
-    bool grab(uint8_t maxAttempts=1, SuccessCallback successCallback=nullptr);
+    bool grab(uint8_t maxAttempts=1, bool synchronous=false);
+
+    /**
+     * @brief Checks if the most recent asynchronous call has completed. This latched flag is read and cleared
+     * automatically so its value can be used by the host application to fire an event.
+     * 
+     * @return True the first time it is called after a data grab has just completed, false otherwise
+     */
+    bool hasJustCompleted();
 
     /**
      * @brief Gets the most recently acquired data from MSF.
@@ -161,7 +166,7 @@ class MsfListener
     uint16_t _maxAttempts;
     volatile uint16_t _attemptNumber;
     volatile ListeningState _currentState = StateDisabled;
-    SuccessCallback _successCallback;
+    volatile bool _hasJustCompleted = false;
     volatile bool _packetSynced = false;
     uint16_t _pulseDuration = 0; // Measures time in milliseconds
     uint8_t _secondIndex = 0;  // Tracks the current second (0-59)

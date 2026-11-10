@@ -21,6 +21,13 @@
     #define UNO_OR_MEGA 0
 #endif
 
+#if defined(ARDUINO_ARCH_ESP32)
+    #define ISR_ATTR ARDUINO_ISR_ATTR
+#else
+    #define ISR_ATTR 
+#endif
+
+
 typedef void (*TimerCallback)();
 
 void configureTimeZone();

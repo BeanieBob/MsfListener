@@ -60,10 +60,12 @@ const int8_t ENABLE_PIN = PIN_PA2;  // Pin12 on 14-package
 const int8_t MONITOR_PIN = PIN_PA3; // Pin13 on 14-package
 const int8_t SYNC_PIN = PIN_PA4;    // Pin2 on 14-package
 #elif defined(ARDUINO_ARCH_ESP32)
-const int8_t SIGNAL_PIN = 2;
-const int8_t ENABLE_PIN = 5;
-const int8_t MONITOR_PIN = 6;
-const int8_t SYNC_PIN = 7;
+const int8_t SIGNAL_PIN = 14; // = GPIO14
+const int8_t ENABLE_PIN = 25; // = GPIO25
+const int8_t MONITOR_PIN = 26; // = GPIO26
+const int8_t SYNC_PIN = 27; // = GPIO27
+// SDA is at GPIO21
+// SCL is at GPIO22
 #else
 #error "Board not supported"
 #endif
@@ -114,7 +116,7 @@ void loop() {
 
     // If a grab was successful up to 30 seconds ago, this will be returned
     // otherwise a new data packet will be read from the MSF source
-    success = msfListener.grab(maxAttempts);
+    success = msfListener.grab(maxAttempts, true);
     attemptNumber = msfListener.getAttemptNumber();
 
     Serial.print("Attempts: ");

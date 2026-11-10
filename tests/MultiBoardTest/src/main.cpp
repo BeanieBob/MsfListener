@@ -24,10 +24,12 @@ const int8_t ENABLE_PIN = PIN_PA2;  // Pin12 on 14-package
 const int8_t MONITOR_PIN = PIN_PA3; // Pin13 on 14-package
 const int8_t SYNC_PIN = PIN_PA4;    // Pin2 on 14-package
 #elif defined(ARDUINO_ARCH_ESP32)
-const int8_t SIGNAL_PIN = 2;
-const int8_t ENABLE_PIN = 5;
-const int8_t MONITOR_PIN = 6;
-const int8_t SYNC_PIN = 7;
+const int8_t SIGNAL_PIN = 14; // = GPIO14
+const int8_t ENABLE_PIN = 25; // = GPIO25
+const int8_t MONITOR_PIN = 26; // = GPIO26
+const int8_t SYNC_PIN = 27; // = GPIO27
+// SDA is at GPIO21
+// SCL is at GPIO22
 #else
 #error "Board not supported"
 #endif
@@ -56,23 +58,15 @@ MsfListener msfListener(SIGNAL_PIN, true);
 RTC_DS3231 rtc;
 
 bool rtcDetected = false;
-bool dataReady = false;
-bool grabSuccess = false;
-
-void grabCompleted(bool success)
-{
-  dataReady = true;
-  grabSuccess = success;
-}
 
 void setup()
 {
   Serial.begin(115200);
-  Serial.println("Initializing ...");
+  rtcDetected = rtc.begin();
   msfListener.setEnablePin(ENABLE_PIN);
   msfListener.setMonitorPin(MONITOR_PIN);
-  msfListener.setSyncPin(SYNC_PIN);
-  rtcDetected = rtc.begin();
+  msfListener.setSyncPin(SYNC_PIN);  
+  delay(3000); /* Allow time for Serial Monitor to open */
 }
 
 uint8_t msfAlert = 0;
@@ -97,14 +91,18 @@ void loop()
     Serial.println();
     Serial.println(F("-- Attempting to grab MSF Data -- May take a few minutes -- "));
     Serial.println();
-    msfListener.grab(2, grabCompleted);
+    msfListener.grab();
   }
 
-  if (dataReady)
+  if (msfListener.hasJustCompleted())
   {
+    MsfData data = msfListener.getData();
+    bool grabSuccess = data.isValid;
+    Serial.println();
+    Serial.println(F("-- MSF Data Grab Completed --"));
+    Serial.println();
     if (grabSuccess)
-    {
-      MsfData data = msfListener.getData();
+    {      
       Serial.println(F("-- Successfully obtained MSF time data."));
       uint32_t daylightAdjustedTimestamp = data.epochTimestamp;
       if (data.isDst)
@@ -119,7 +117,6 @@ void loop()
     {
       Serial.println(F("-- Failed to obtain MSF time data."));
     }
-    dataReady = false;
   }
 
   msfAlert += 1;

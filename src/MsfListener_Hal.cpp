@@ -13,10 +13,7 @@ static TimerCallback timerCallback = nullptr;
 
 #if defined(ARDUINO_ARCH_ESP32)
 static hw_timer_t *timer = nullptr;
-#elif defined(CORE_TEENSY)
-static IntervalTimer timer; // Create the Teensy timer object instance
-// Explicitly enforce tracking the timer running state for runtime pausing
-static bool timerActive = false;
+#else
 #endif
 
 #if (UNO_OR_MEGA)
@@ -46,16 +43,6 @@ void ARDUINO_ISR_ATTR onTimerTick()
 {
     if (timerCallback != nullptr)
         timerCallback();
-}
-
-#elif defined(CORE_TEENSY) || defined(ARDUINO_ARCH_ARM)
-
-void onTimerTick()
-{
-    if (timerCallback != nullptr)
-    {
-        timerCallback();
-    }
 }
 
 #else
@@ -96,11 +83,6 @@ void startHardwareTimer(TimerCallback callback)
 
     // Fire up the timer
     timerStart(timer);
-#elif defined(CORE_TEENSY) || defined(ARDUINO_ARCH_ARM)
-    // Set the timer interval to fire every 1000 microseconds (1 millisecond)
-    // It points directly to our wrapper function
-    timer.begin(onTimerTick, 1000);
-    timerActive = true;
 #else
 #error "Not supported"
 #endif
@@ -119,12 +101,12 @@ void configureTimeZone()
 #elif defined(ARDUINO_ARCH_ESP32)
     setenv("TZ", "UTC0", 1);
     tzset();
-#elif defined(TEENSY_CORE) || defined(ARDUINO_ARCH_ARM)
+#else
     // Default is UTC
 #endif
 }
 
-void stopHardwareTimer()
+void ISR_ATTR stopHardwareTimer()
 {
 #if (UNO_OR_MEGA)
     TIMSK1 &= ~(1 << OCIE1A); // Disable Timer 1 Interrupt
@@ -137,12 +119,6 @@ void stopHardwareTimer()
     if (timer != nullptr)
     {
         timerStop(timer); // Built-in API pause function
-    }
-#elif defined(CORE_TEENSY) || defined(ARDUINO_ARCH_ARM)
-    if (timerActive)
-    {
-        timer.end(); // Pauses the interval allocation layout completely
-        timerActive = false;
     }
 #else
 #error "Not supported"

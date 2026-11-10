@@ -67,10 +67,12 @@ const int8_t ENABLE_PIN = PIN_PA2;  // Pin12 on 14-package
 const int8_t MONITOR_PIN = PIN_PA3; // Pin13 on 14-package
 const int8_t SYNC_PIN = PIN_PA4;    // Pin2 on 14-package
 #elif defined(ARDUINO_ARCH_ESP32)
-const int8_t SIGNAL_PIN = 2;
-const int8_t ENABLE_PIN = 5;
-const int8_t MONITOR_PIN = 6;
-const int8_t SYNC_PIN = 7;
+const int8_t SIGNAL_PIN = 14; // = GPIO14
+const int8_t ENABLE_PIN = 25; // = GPIO25
+const int8_t MONITOR_PIN = 26; // = GPIO26
+const int8_t SYNC_PIN = 27; // = GPIO27
+// SDA is at GPIO21
+// SCL is at GPIO22
 #else
 #error "Board not supported"
 #endif
@@ -99,14 +101,6 @@ MsfListener msfListener(SIGNAL_PIN, true);
 RTC_DS3231 rtc;
 
 bool rtcDetected = false;
-bool dataReady = false;
-bool grabSuccess = false;
-
-void grabCompleted(bool success)
-{
-  dataReady = true;
-  grabSuccess = success;
-}
 
 void setup()
 {
@@ -140,14 +134,14 @@ void loop()
     Serial.println();
     Serial.println("-- Attempting to grab MSF Data -- May take a few minutes -- ");
     Serial.println();
-    msfListener.grab(1, grabCompleted);
+    msfListener.grab();
   }
 
-  if (dataReady)
+  if (msfListener.hasJustCompleted())
   {
-    if (grabSuccess)
-    {
-      MsfData data = msfListener.getData();
+    MsfData data = msfListener.getData();
+    if (data.isValid)
+    {      
       Serial.println("-- Successfully obtained MSF time data.");
       uint32_t daylightAdjustedTimestamp = data.epochTimestamp;
       if (data.isDst)
@@ -162,7 +156,6 @@ void loop()
     {
       Serial.println("-- Failed to obtain MSF time data.");
     }
-    dataReady = false;
   }
 
   msfAlert += 1;

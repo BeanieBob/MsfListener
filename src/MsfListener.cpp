@@ -62,7 +62,7 @@ void MsfListener::startListening()
   startHardwareTimer(__tickAt1KHz);
 }
 
-void MsfListener::stopListening()
+void ISR_ATTR MsfListener::stopListening()
 {
   if (this->_currentState == StateDisabled)
   {
@@ -92,18 +92,17 @@ bool MsfListener::getTrackingStatus()
   return this->_packetSynced;
 }
 
-bool MsfListener::grab(uint8_t maxAttempts, SuccessCallback successCallback)
+bool MsfListener::grab(uint8_t maxAttempts, bool synchronous)
 {
+  this->_hasJustCompleted = false;
   this->_maxAttempts = maxAttempts;
-  this->_successCallback = successCallback;
   this->_attemptNumber = 1;
-  bool isAsyncMode = this->_successCallback != nullptr;
 
   if (this->_currentState == StateDataReady)
   {
-    if (isAsyncMode)
+    if (!synchronous)
     {
-      this->_successCallback(true);
+      this->_hasJustCompleted = true;
     }
     return true;
   }
@@ -113,8 +112,8 @@ bool MsfListener::grab(uint8_t maxAttempts, SuccessCallback successCallback)
 
   this->startListening();
 
-  // Don't block when using a callback
-  if (isAsyncMode)
+  // Don't block when asynchronous
+  if (!synchronous)
   {
     return false;
   }
@@ -125,6 +124,13 @@ bool MsfListener::grab(uint8_t maxAttempts, SuccessCallback successCallback)
     delay(10);
   }
   return this->_currentState == StateDataReady;
+}
+
+bool MsfListener::hasJustCompleted()
+{
+  const bool result = this->_hasJustCompleted;
+  this->_hasJustCompleted = false;
+  return result;
 }
 
 MsfData MsfListener::getData()
@@ -160,7 +166,7 @@ uint16_t MsfListener::getAttemptNumber()
   return this->_attemptNumber;
 }
 
-void MsfListener::__tickAt1KHz()
+void ISR_ATTR MsfListener::__tickAt1KHz()
 {
   if (_instance != nullptr)
   {
@@ -168,7 +174,7 @@ void MsfListener::__tickAt1KHz()
   }
 }
 
-void MsfListener::takeSample()
+void ISR_ATTR MsfListener::takeSample()
 {
   bool isMinuteMarker;
   uint8_t pulseType;
@@ -284,10 +290,7 @@ void MsfListener::takeSample()
       if (isLastAttempt)
       {
         this->stopListening();
-        if (this->_successCallback != nullptr)
-        {
-          this->_successCallback(false);
-        }
+        this->_hasJustCompleted = true;         
       }
       else
       {
@@ -300,10 +303,7 @@ void MsfListener::takeSample()
     {
       this->_validityCountdown = VALIDITY_WINDOW;
       this->_currentState = StateDataReady;
-      if (this->_successCallback != nullptr)
-      {
-        this->_successCallback(true);
-      }
+      this->_hasJustCompleted = true;
     }
     break;
   case StateDataReady:
