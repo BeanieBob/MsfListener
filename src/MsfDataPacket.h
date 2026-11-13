@@ -21,7 +21,7 @@ public:
      * @param a Bit A data levels for a complete minute
      * @param b Bit B data levels for a complete minute
      */
-    void setData(bool a[], bool b[]);
+    void setData(const uint8_t a[], const uint8_t b[]);
     
     /**
      * @brief Checks the data for parity errors
@@ -114,11 +114,13 @@ public:
     uint16_t getDayOfYear();
 
 private:
-    bool _bufferA[60];
-    bool _bufferB[60];
+    uint8_t _bufferA[8]; // Packed array - each byte holds 8 bits of data 
+    uint8_t _bufferB[8]; // Packed array - each byte holds 8 bits of data 
     time_t _cachedEpochValue = 0;
 
-    uint16_t getBcdValueFromStreamA(uint8_t leastSignificantBitIndex, uint8_t length = 4);
+    bool readBit(const uint8_t buffer[], const uint8_t bitIndex);
+
+    uint8_t getBcdValueFromStreamA(uint8_t leastSignificantBitIndex, uint8_t length = 4);
 
     bool getParityStatus(uint8_t leastSignificantBitIndex, uint8_t length = 4);
 

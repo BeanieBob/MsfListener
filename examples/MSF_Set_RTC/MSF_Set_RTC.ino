@@ -4,7 +4,7 @@
     Purpose:
       Demonstrates the ability of the MSF Listener library to keep the time on an
       RTC module accurate. For demonstration purposes, the time signal data is
-      requested far more regularly than necessary in paractice.
+      requested far more regularly than necessary in practice.
 
     Wiring Connections as follows:
       * Provide appropriate power to the MSF receiver module and ensure that there
@@ -29,8 +29,8 @@
     Instructions:
       * Open Serial Monitor
       * Upload the sketch
-      * Every ten seconds the time will be read from the RTC and displayed
-      * On first load, and after every subsequent five minutes, an attempt
+      * Every second the time will be read from the RTC and displayed
+      * On first load, and after every subsequent three minutes, an attempt
         will be made to get the time from the MSF time signal
       * Data acquisition can take up to two minutes
       * The RTC time displayed will continue to be incorrect in the meantime
@@ -106,23 +106,21 @@ void setup()
 {
   Serial.begin(115200);
   rtcDetected = rtc.begin();
-  // msfListener.setMonitorPin(MONITOR_PIN); /* The filtered input signal can be observed at a designated pin */
-  // msfListener.setEnablePin(ENABLE_PIN); /* The MSF module can be enabled/disabled from a designated pin */
+  msfListener.setEnablePin(ENABLE_PIN); /* The MSF module can be enabled/disabled from a designated pin */
+  // msfListener.setMonitorPin(MONITOR_PIN); /* The filtered input signal can be observed at a designated pin */  
   // msfListener.setSyncPin(SYNC_PIN); /* A minute marker pulse can be ouput to a designated pin whenever data has been validated */
   delay(3000); /* Allow time for Serial Monitor to open */
+  if (!rtcDetected)
+  {
+    Serial.println(F("RTC not detected"));
+    while (1);
+  }
 }
 
 uint8_t msfAlert = 0;
 
 void loop()
 {
-  if (!rtcDetected)
-  {
-    Serial.println(F("RTC not detected"));
-    delay(5000);
-    return;
-  }
-
   // Print RTC Time every second
   Serial.print("RTC Date Time: ");
   displayDateTime(rtc.now());
@@ -150,6 +148,7 @@ void loop()
       Serial.print("MSF Date Time: ");
       displayDateTime(msfDateTime);
       Serial.println("-- Adjusting RTC ...");
+      Serial.println();
       rtc.adjust(msfDateTime);
     }
     else

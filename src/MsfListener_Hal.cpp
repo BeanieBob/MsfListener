@@ -13,7 +13,6 @@ static TimerCallback timerCallback = nullptr;
 
 #if defined(ARDUINO_ARCH_ESP32)
 static hw_timer_t *timer = nullptr;
-#else
 #endif
 
 #if (UNO_OR_MEGA)
@@ -71,17 +70,15 @@ void startHardwareTimer(TimerCallback callback)
     TCB0.INTCTRL = TCB_CAPT_bm; // Enable Capture/Interrupt
     TCB0.CTRLA = TCB_ENABLE_bm; // Enable Timer with CLK_PER (no prescaler)
 #elif defined(ARDUINO_ARCH_ESP32)
+    
+    stopHardwareTimer(); 
+
     // Set timer tick frequency to 1 MHz (1 tick = 1 microsecond)
     timer = timerBegin(1000000);
-
-    // Link our unified callback wrapper to the hardware event
     timerAttachInterrupt(timer, &onTimerTick);
 
-    // Fire an alarm every 1000 ticks (1000 microseconds = 1 millisecond)
     // Arguments: timer handle, ticks threshold, auto-reload (true), nest limits (0)
     timerAlarm(timer, 1000, true, 0);
-
-    // Fire up the timer
     timerStart(timer);
 #else
 #error "Not supported"
@@ -113,12 +110,10 @@ void ISR_ATTR stopHardwareTimer()
 #elif (TINY2_LARGE)
     TCB0.CTRLA = 0x00;
 #elif defined(ARDUINO_ARCH_ESP32)
-    // TODO: TEST THIS ON ESP32
-    // TODO: stop the timer and detach the interrupt
-    // timerDetachInterrupt(timer);
     if (timer != nullptr)
     {
-        timerStop(timer); // Built-in API pause function
+        timerEnd(timer);
+        timer = nullptr;
     }
 #else
 #error "Not supported"

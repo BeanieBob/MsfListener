@@ -62,6 +62,13 @@ void MsfListener::startListening()
   startHardwareTimer(__tickAt1KHz);
 }
 
+void ISR_ATTR MsfListener::writeToBuffer(uint8_t buffer[], uint8_t bitIndex, bool value) {
+  if (value)
+    buffer[bitIndex / 8] |= (1 << (bitIndex % 8));
+  else
+    buffer[bitIndex / 8] &= ~(1 << (bitIndex % 8));
+}
+
 void ISR_ATTR MsfListener::stopListening()
 {
   if (this->_currentState == StateDisabled)
@@ -177,14 +184,14 @@ void ISR_ATTR MsfListener::__tickAt1KHz()
 void ISR_ATTR MsfListener::takeSample()
 {
   bool isMinuteMarker;
-  uint8_t pulseType;
-  uint8_t previousfilteredSignal = this->_filteredSignal;
-  uint8_t rawSignal = digitalRead(this->_signalPin);
+  PulseType pulseType;
+  bool previousfilteredSignal = this->_filteredSignal;
+  bool rawSignal = digitalRead(this->_signalPin);
 
   // Invert signal as required
   rawSignal = rawSignal ^ this->_invertedSignal;
 
-  int8_t confidence = (this->_weightedSignal == rawSignal) ? 2 : 1;
+  int8_t confidence = (this->_filteredSignal == rawSignal) ? 2 : 1;
   int8_t bias = rawSignal ? confidence : -confidence;
   this->_weightedSignal += bias;
   if (this->_weightedSignal > MAX_COUNTER)
@@ -193,24 +200,21 @@ void ISR_ATTR MsfListener::takeSample()
     this->_weightedSignal = MIN_COUNTER;
 
   if (!this->_filteredSignal && (this->_weightedSignal >= HIGH_TRIGGER))
-    this->_filteredSignal = 1;
+    this->_filteredSignal = true;
   if (this->_filteredSignal && (this->_weightedSignal <= LOW_TRIGGER))
-    this->_filteredSignal = 0;
+    this->_filteredSignal = false;
 
   // Send state to monitor pin
   if (this->_monitorPinSet)
   {
-    if (this->_filteredSignal)
-      digitalWrite(this->_monitorPin, 1);
-    else
-      digitalWrite(this->_monitorPin, 0);
+    digitalWrite(this->_monitorPin, this->_filteredSignal);
   }
 
   switch (this->_currentState)
   {
   case StateSeeking:
     // Look for a Rising Edge
-    if (previousfilteredSignal == 0 && this->_filteredSignal == 1)
+    if (!previousfilteredSignal && this->_filteredSignal)
     {
       this->_pulseDuration = 0;
       this->_currentState = StateReading;
@@ -221,7 +225,7 @@ void ISR_ATTR MsfListener::takeSample()
     this->_pulseDuration++; // Increment duration every 1ms
 
     // Look for a Falling Edge
-    if (previousfilteredSignal == 1 && this->_filteredSignal == 0)
+    if (previousfilteredSignal && !this->_filteredSignal)
     {
       this->_currentState = StateValidating;
     }
@@ -235,7 +239,7 @@ void ISR_ATTR MsfListener::takeSample()
       if (isMinuteMarker)
       {
         this->_packetSynced = true;
-        this->_secondIndex = 0;
+        this->_secondsIndex = 0;
         this->_packetErrorDetected = false;
       }
       this->_currentState = StateSeeking;
@@ -245,35 +249,36 @@ void ISR_ATTR MsfListener::takeSample()
     // Already synced to minute marker ...
 
     // First data point will be at position 1
-    this->_secondIndex++;
-    if (this->_secondIndex > 59)
-      this->_secondIndex = 0; // Overflow safety
-
-    this->_bit_A_buffer[this->_secondIndex] = false;
-    this->_bit_B_buffer[this->_secondIndex] = false;
-    pulseType = 0;
+    this->_secondsIndex++;
+    if (this->_secondsIndex > 59)
+      this->_secondsIndex = 0; // Overflow safety
+    
+    pulseType = Pulse_ERROR;
     if (this->_pulseDuration >= 100 && this->_pulseDuration <= (100 + PULSE_END_TOLERANCE))
-      pulseType = 1;
+      pulseType = Pulse_00;
     if (this->_pulseDuration >= 200 && this->_pulseDuration <= (200 + PULSE_END_TOLERANCE))
-      pulseType = 2;
+      pulseType = Pulse_10;
     if (this->_pulseDuration >= 300 && this->_pulseDuration <= (300 + PULSE_END_TOLERANCE))
-      pulseType = 3;
+      pulseType = Pulse_11;
+    
+    this->writeToBuffer(this->_bit_A_buffer, this->_secondsIndex, false);
+    this->writeToBuffer(this->_bit_B_buffer, this->_secondsIndex, false);
     switch (pulseType)
     {
-    case 3:
-      this->_bit_B_buffer[this->_secondIndex] = true;
+    case Pulse_11:
+      this->writeToBuffer(this->_bit_B_buffer, this->_secondsIndex, true);
       [[fallthrough]];
-    case 2:
-      this->_bit_A_buffer[this->_secondIndex] = true;
+    case Pulse_10:
+      this->writeToBuffer(this->_bit_A_buffer, this->_secondsIndex, true);
       [[fallthrough]];
-    case 1:
+    case Pulse_00:
       this->_currentState = StateSeeking;
       break;
     default:
       this->_packetErrorDetected = true;
       break;
     }
-    this->_packetReady = !this->_packetErrorDetected && (this->_secondIndex == 59);
+    this->_packetReady = !this->_packetErrorDetected && (this->_secondsIndex == 59);
 
     if (this->_packetReady)
     {
@@ -310,13 +315,11 @@ void ISR_ATTR MsfListener::takeSample()
   {
     this->_validityCountdown--;
     const int16_t syncTimeStart = VALIDITY_WINDOW - MINUTE_MARK_LEAD_PERIOD;
-    const int16_t syncTimeEnd = VALIDITY_WINDOW - MINUTE_MARK_LEAD_PERIOD - SYNC_PULSE_LENGTH;
     if (this->_syncPinSet)
     {
+      digitalWrite(this->_syncPin, 1);
       if (this->_validityCountdown == syncTimeStart)
         digitalWrite(this->_syncPin, 0);
-      if (this->_validityCountdown == syncTimeEnd)
-        digitalWrite(this->_syncPin, 1);
     }
     if (!this->_validityCountdown)
     {

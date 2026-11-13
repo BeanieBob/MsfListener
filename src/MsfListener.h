@@ -29,7 +29,7 @@ class MsfListener
 
     /**
      * @brief Sets the Enable Pin if required. When set, the specified pin can be connected to the enable
-     * pin of the MSF signal source. This pin will then be activated only when data is being sought.     * 
+     * pin of the MSF signal source. This pin will then be activated only when data is being sought.
      * 
      * @param enablePin Defines which pin is used to output the enable signal
      * @param inverted Should be set to true if enable needs to be logic low when active
@@ -61,12 +61,13 @@ class MsfListener
      * If set to zero, the number of attempts is not limited.
      * @param synchronous The data grab can be made to operate asynchronously when this argument is false,
      * which is the default behavior. In this mode, the call to grab() will be returned immediately, and
-     * the result can be polled with hasJustCompleted(). When synchronous is set to true, the call to grab()
+     * the progress can be polled with hasJustCompleted(). When synchronous is set to true, the call to grab()
      * will block until either a successful data grab is made, or the maximum number of attempts is reached.
      * @return True in both synchronous and asynchronous mode if this method is called within thirty seconds of
      * a previously successful call to grab(). Also True immediately following a successful grab in sychronous mode.
      * False if called in asynchonous mode later than the aforementioned validity period, or if all attempts
      * failed when in synchronous mode of operation.
+     * 
      * @note No data acquisition is initiated while the most recent acquisition is still deemed to be valid. This
      * validity period is set at thirty seconds
      * 
@@ -75,7 +76,8 @@ class MsfListener
 
     /**
      * @brief Checks if the most recent asynchronous call has completed. This latched flag is read and cleared
-     * automatically so its value can be used by the host application to fire an event.
+     * automatically so its value can be used by the host application to fire an event. ( Not relevant in
+     * synchronous mode )
      * 
      * @return True the first time it is called after a data grab has just completed, false otherwise
      */
@@ -87,7 +89,7 @@ class MsfListener
      * @return MsfData 
      * @note The returned MsfData struct can be checked for validity via the isValid flag. Data is considered
      * valid only for the first thirty seconds following data acquisition. Any later calls to getData() will 
-     * return false for isValid
+     * return false for isValid. 
      */
     MsfData getData();
 
@@ -102,6 +104,7 @@ class MsfListener
      * @brief Gets the Epoch Timestamp for the current time data
      * 
      * @return time_t
+     * 
      * @note This is always UTC 
      */
     time_t getEpochTimestamp();
@@ -127,7 +130,7 @@ class MsfListener
     bool getCleanedSignal();
 
     /**
-     * @brief Gets the Sync Status
+     * @brief Gets the tracking status
      * 
      * @return True if the Listener is actively collating MSF data having successfully synced with the minute marker.
      * False if the minute marker has not yet been detected, or if there has been a packet error since the last 
@@ -145,7 +148,8 @@ class MsfListener
   private: 
     static MsfListener* _instance;    
     void takeSample();
-    void startListening();    
+    void startListening();
+    void writeToBuffer(uint8_t buffer[], uint8_t bitIndex, bool value);
 
     MsfDataPacket _msfDataPacket;
 
@@ -169,16 +173,16 @@ class MsfListener
     volatile bool _hasJustCompleted = false;
     volatile bool _packetSynced = false;
     uint16_t _pulseDuration = 0; // Measures time in milliseconds
-    uint8_t _secondIndex = 0;  // Tracks the current second (0-59)
+    uint8_t _secondsIndex = 0;  // Tracks the current second (0-59)
     uint16_t _validityCountdown;
     int8_t _weightedSignal = 0;
-    volatile uint8_t _filteredSignal;
+    volatile bool _filteredSignal;
     bool _packetErrorDetected;
     bool _packetReady;
 
     // Decoded Time Packet Buffer
-    bool _bit_A_buffer[60];
-    bool _bit_B_buffer[60];
+    uint8_t _bit_A_buffer[8];
+    uint8_t _bit_B_buffer[8];
 
     void setupIO();
 

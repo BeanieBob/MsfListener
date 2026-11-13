@@ -102,8 +102,8 @@ bool success = false;
 
 void setup() {
   Serial.begin(115200);
+  msfListener.setEnablePin(ENABLE_PIN); /* The MSF module can be enabled/disabled from a designated pin */
   // msfListener.setMonitorPin(MONITOR_PIN); /* The filtered input signal can be observed at a designated pin */
-  // msfListener.setEnablePin(ENABLE_PIN); /* The MSF module can be enabled/disabled from a designated pin */
   // msfListener.setSyncPin(SYNC_PIN); /* A minute marker pulse can be ouput to a designated pin whenever data has been validated */
   delay(3000); /* Allow time for Serial Monitor to open */
 }

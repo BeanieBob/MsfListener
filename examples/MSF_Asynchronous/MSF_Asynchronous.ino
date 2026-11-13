@@ -29,8 +29,8 @@
         signal data from the connected receiver
       * Data acquisition can take up to two minutes
       * In the meantime the progress is illustrated via the Serial Monitor
-        by showing ... until the minute marker is detected, and then showing
-        >>> while the data is being collated.
+        by showing timing dots ( ... ) until the minute marker is detected,
+        and then showing chevrons ( >>> ) while the data is being collated.
       * Valid data will be displayed in the Serial Monitor.
       * Acquired time signal data is considered valid for thirty seconds, so
         two consecutive data results can originate from the same packet
@@ -111,8 +111,8 @@ bool signalLevel = true;
 void setup()
 {
   Serial.begin(115200);
+  msfListener.setEnablePin(ENABLE_PIN); /* The MSF module can be enabled/disabled from a designated pin */
   // msfListener.setMonitorPin(MONITOR_PIN); /* The filtered input signal can be observed at a designated pin */
-  // msfListener.setEnablePin(ENABLE_PIN); /* The MSF module can be enabled/disabled from a designated pin */
   // msfListener.setSyncPin(SYNC_PIN); /* A minute marker pulse can be ouput to a designated pin whenever data has been validated */
   delay(3000); /* Allow time for Serial Monitor to open */
 }
@@ -129,9 +129,31 @@ void loop()
   // otherwise a new data packet will be read from the MSF source
   msfListener.grab(maxAttempts);
 
-  // Visually display progress of time data grab
-  while (!msfListener.hasJustCompleted())
+  while (true)
   {
+    if (msfListener.hasJustCompleted())
+    {
+      MsfData data = msfListener.getData();
+      if (data.isValid)
+      {
+        displayMsfData(data);
+      }
+      else
+      {
+        Serial.println("MSF Grab failed.");
+      }
+      uint8_t attemptNumber = msfListener.getAttemptNumber();
+      Serial.println();
+      Serial.print("Attempts: ");
+      Serial.println(attemptNumber);
+      Serial.println();
+      Serial.println();
+      Serial.println("--------------------------------------------------");
+      Serial.println();
+      break;
+    }
+    
+    // Visually display progress of time data grab
     previousTrackingStatus = trackingStatus;
     trackingStatus = msfListener.getTrackingStatus();
     previousSignalLevel = signalLevel;
@@ -145,26 +167,8 @@ void loop()
       continue;
     char progressChar = trackingStatus ? '>' : '.';
     Serial.print(progressChar);
+
     delay(100);
   }
-
-  MsfData data = msfListener.getData();
-  if (data.isValid)
-  {
-    displayMsfData(data);
-  }
-  else
-  {
-    Serial.println("MSF Grab failed.");
-  }
-  uint8_t attemptNumber = msfListener.getAttemptNumber();
-  Serial.println();
-  Serial.print("Attempts: ");
-  Serial.println(attemptNumber);
-  Serial.println();
-  Serial.println();
-  Serial.println("--------------------------------------------------");
-  Serial.println();
-
   delay(20UL * 1000); // Grab again 20 seconds later
 }

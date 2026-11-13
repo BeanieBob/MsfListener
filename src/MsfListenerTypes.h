@@ -2,7 +2,7 @@
  * @file MsfListenerTypes.h
  * @author Tony Brophy
  * @brief Types required by MsfListener library
- * 
+ *
  */
 #pragma once
 
@@ -10,28 +10,36 @@
 #include <time.h>
 
 /**
- * @brief SuccessCallback is a delegate for a function that takes a bool parameter and returns void.
- * 
- */
-typedef void (*SuccessCallback)(bool success);
-
-/**
  * @brief ListeningState enum defines the States of the decoding machine when interpreting the MSF signal
- * 
+ *
  */
-typedef enum {
-    StateDisabled,
-    StateSeeking,
-    StateReading,
-    StateValidating,
-    StateDataReady
+typedef enum
+{
+  StateDisabled,
+  StateSeeking,
+  StateReading,
+  StateValidating,
+  StateDataReady
 } ListeningState;
 
 /**
- * @brief MsfData struct holds the decoded data and time data from an MSF data packet
- *  
+ * @brief PulseType enum defines the range of valid MSF pulses
+ *
  */
-struct MsfData {
+typedef enum
+{
+  Pulse_ERROR,
+  Pulse_00,
+  Pulse_10,
+  Pulse_11  
+} PulseType;
+
+/**
+ * @brief MsfData struct holds the decoded data and time data from an MSF data packet
+ *
+ */
+struct MsfData
+{
   bool isValid;
   uint16_t year;
   uint8_t month;
