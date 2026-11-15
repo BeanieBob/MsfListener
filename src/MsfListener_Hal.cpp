@@ -70,8 +70,8 @@ void startHardwareTimer(TimerCallback callback)
     TCB0.INTCTRL = TCB_CAPT_bm; // Enable Capture/Interrupt
     TCB0.CTRLA = TCB_ENABLE_bm; // Enable Timer with CLK_PER (no prescaler)
 #elif defined(ARDUINO_ARCH_ESP32)
-    
-    stopHardwareTimer(); 
+
+    stopHardwareTimer();
 
     // Set timer tick frequency to 1 MHz (1 tick = 1 microsecond)
     timer = timerBegin(1000000);
@@ -96,8 +96,15 @@ void configureTimeZone()
     set_zone(0);
     set_dst(NULL);
 #elif defined(ARDUINO_ARCH_ESP32)
-    setenv("TZ", "UTC0", 1);
+    setenv("TZ", "GMT0BST,M3.5.0/1,M10.5.0/2", 1);
     tzset();
+    struct tm timeinfo;
+    if (!getLocalTime(&timeinfo))
+    {
+        // Set fallback time to 2020-01-01 00:00:00
+        struct timeval tv = {1577836800, 0};
+        settimeofday(&tv, nullptr);
+    }
 #else
     // Default is UTC
 #endif
@@ -117,5 +124,17 @@ void ISR_ATTR stopHardwareTimer()
     }
 #else
 #error "Not supported"
+#endif
+}
+
+void processDaylightSavingTime(tm *timeinfo, bool dstFlag)
+{
+#ifdef ARDUINO_ARCH_ESP32
+  // For ESP32, the provided local time and tz settings will automatically produce the correct epoch value
+  timeinfo->tm_isdst = -1;
+#else
+  // For AVR, the tz mechanism cannot be relied upon. Providing the seconds offset here gives the correct result
+  // This guarantees that both the epoch value and local time are correct
+  timeinfo->tm_isdst = dstFlag ? 3600 : 0;
 #endif
 }

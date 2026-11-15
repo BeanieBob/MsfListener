@@ -34,7 +34,7 @@
         will be made to get the time from the MSF time signal
       * Data acquisition can take up to two minutes
       * The RTC time displayed will continue to be incorrect in the meantime
-      * Valid data will be displayed in the Serial Monitor.
+      * Acquired valid data will be displayed in the Serial Monitor.
       * The RTC displayed time should now be accurately set
 
 
@@ -77,6 +77,11 @@ const int8_t SYNC_PIN = 27; // = GPIO27
 #error "Board not supported"
 #endif
 
+MsfListener msfListener(SIGNAL_PIN, true);
+RTC_DS3231 rtc;
+
+bool rtcDetected = false;
+
 const char* const WEEKDAYS[] = {
   "   Sunday",
   "   Monday",
@@ -87,20 +92,20 @@ const char* const WEEKDAYS[] = {
   " Saturday"
 };
 
-void displayDateTime(DateTime dt){
-    char datestring[40];
-    snprintf(datestring, sizeof(datestring),
-      "%16s, %02u/%02u/%04u %02u:%02u:%02u",
-      WEEKDAYS[dt.dayOfTheWeek()],
-      dt.day(), dt.month(), dt.year(), 
-      dt.hour(), dt.minute(), dt.second() );
+void displayDateTime(tm timeInfo)
+{
+  char datestring[50];
+  snprintf(datestring, sizeof(datestring),
+           "%16s, %02u/%02u/%04u %02u:%02u:%02u",
+           WEEKDAYS[timeInfo.tm_wday],
+           timeInfo.tm_mday, timeInfo.tm_mon + 1, timeInfo.tm_year + 1900,
+           timeInfo.tm_hour, timeInfo.tm_min, timeInfo.tm_sec);
+  Serial.println();
+  Serial.print("  Date & Time: ");
   Serial.println(datestring);
+  Serial.print("  Daylight Savings?:     ");
+  Serial.println(timeInfo.tm_isdst ? "Y" : "N");
 }
-
-MsfListener msfListener(SIGNAL_PIN, true);
-RTC_DS3231 rtc;
-
-bool rtcDetected = false;
 
 void setup()
 {
@@ -112,7 +117,7 @@ void setup()
   delay(3000); /* Allow time for Serial Monitor to open */
   if (!rtcDetected)
   {
-    Serial.println(F("RTC not detected"));
+    Serial.println(F("External RTC not detected"));
     while (1);
   }
 }
@@ -121,12 +126,16 @@ uint8_t msfAlert = 0;
 
 void loop()
 {
-  // Print RTC Time every second
-  Serial.print("RTC Date Time: ");
-  displayDateTime(rtc.now());
-  Serial.println();
+  //----------------- Print RTC Time every second
+  Serial.print("External RTC: ");
+  // For ESP32 rtc.now() will store UTC, other boards will store local time
+  time_t epochTime = rtc.now().unixtime();
+  // For ESP32, use tz settings to convert to local time. No effect on other boards
+  struct tm *timeinfo = localtime(&epochTime);
+  displayDateTime(*timeinfo);
+  Serial.println();  
 
-  // Try to get MSF data every 3 minutes
+  // ------------- Try to get MSF data every 3 minutes
   if (msfAlert == 0)
   {
     Serial.println();
@@ -138,27 +147,31 @@ void loop()
   if (msfListener.hasJustCompleted())
   {
     MsfData data = msfListener.getData();
+    Serial.println();
+    Serial.println(F("-- MSF Data Grab Completed --"));
+    Serial.println();
     if (data.isValid)
-    {      
-      Serial.println("-- Successfully obtained MSF time data.");
-      uint32_t daylightAdjustedTimestamp = data.epochTimestamp;
-      if (data.isDst)
-        daylightAdjustedTimestamp += 3600;
-      DateTime msfDateTime = DateTime(daylightAdjustedTimestamp);
-      Serial.print("MSF Date Time: ");
-      displayDateTime(msfDateTime);
-      Serial.println("-- Adjusting RTC ...");
+    {
+      Serial.println(F("-- Successfully obtained MSF time data."));
+      Serial.print("MSF: ");
+      displayDateTime(data.timeInfo);
       Serial.println();
-      rtc.adjust(msfDateTime);
+      Serial.println("-- Adjusting External RTC ...");
+      Serial.println();
+      time_t epochTimestamp = data.epochTimestamp;
+#ifndef ARDUINO_ARCH_ESP32
+      epochTimestamp = epochTimestamp + (data.isDst ? 3600 : 0);
+#endif
+      rtc.adjust(DateTime(epochTimestamp));
     }
     else
     {
-      Serial.println("-- Failed to obtain MSF time data.");
+      Serial.println(F("-- Failed to obtain MSF time data."));
+      Serial.println();
     }
   }
 
   msfAlert += 1;
-  if (msfAlert == 180)
-    msfAlert = 0;
+  msfAlert %= 180;
   delay(1000);
 }

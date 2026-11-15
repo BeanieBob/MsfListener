@@ -83,8 +83,7 @@ tm MsfDataPacket::getTimeInfo()
     timeinfo.tm_hour = this->getHour();
     timeinfo.tm_min = this->getMinute();
     timeinfo.tm_sec = 0;
-    // Time zone is GMT+0, DST offset is provided in seconds
-    timeinfo.tm_isdst = this->getDaylightSavingTimeFlag() ? 3600 : 0;
+    processDaylightSavingTime(&timeinfo, this->getDaylightSavingTimeFlag());
     this->_cachedEpochValue = mktime(&timeinfo); // This will populate remaining fields and return epoch value
     return timeinfo;
 }
@@ -92,7 +91,7 @@ tm MsfDataPacket::getTimeInfo()
 time_t MsfDataPacket::getEpochTimestamp()
 {
     if (this->_cachedEpochValue == 0)
-      this->getTimeInfo();
+        this->getTimeInfo();
     time_t epochTimestamp = this->_cachedEpochValue;
 
 #ifdef UNIX_OFFSET
@@ -115,8 +114,9 @@ bool MsfDataPacket::readBit(const uint8_t buffer[], const uint8_t bitIndex)
 uint8_t MsfDataPacket::getBcdValueFromStreamA(uint8_t leastSignificantBitIndex, uint8_t length)
 {
     uint8_t value = 0;
-    for (uint8_t i = 0; i < length; i++){
-        uint8_t bcdPosition = i % 4; 
+    for (uint8_t i = 0; i < length; i++)
+    {
+        uint8_t bcdPosition = i % 4;
         uint8_t bcdWeight = i > 3 ? 10 : 1;
         uint8_t bitIndex = leastSignificantBitIndex - i;
         value += (this->readBit(this->_bufferA, bitIndex) ? 1 << bcdPosition : 0) * bcdWeight;
