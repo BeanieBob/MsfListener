@@ -224,10 +224,20 @@ void ISR_ATTR MsfListener::takeSample()
   case StateReading:
     this->_pulseDuration++; // Increment duration every 1ms
 
-    // Look for a Falling Edge
-    if (previousfilteredSignal && !this->_filteredSignal)
+    // Ignore DUT1 codes which can cause decoding issues when AB = 01.
+    if (this->_secondsIndex < 17)
     {
-      this->_currentState = StateValidating;
+      // Wait until DUT1 code has passed 
+      if (this->_pulseDuration > 500)
+      {
+        this->_secondsIndex++;
+        this->_currentState = StateSeeking;
+      }
+    } else {
+      // Look for a Falling Edge
+      if (previousfilteredSignal && !this->_filteredSignal){
+        this->_currentState = StateValidating;
+      }
     }
     break;
 
