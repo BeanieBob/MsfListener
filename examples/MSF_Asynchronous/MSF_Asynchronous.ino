@@ -101,6 +101,9 @@ void displayMsfData(MsfData msfData)
   Serial.println(msfData.isDst ? "Y" : "N");
 }
 
+// *** IMPORTANT ***
+// Make sure the SIGNAL_PIN value matches your setup, and that the
+// second parameter is true  only if the time signal is inverted 
 MsfListener msfListener(SIGNAL_PIN, true);
 const uint8_t maxAttempts = 3;
 bool previousTrackingStatus = false;

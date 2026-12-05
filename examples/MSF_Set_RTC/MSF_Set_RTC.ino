@@ -77,6 +77,9 @@ const int8_t SYNC_PIN = 27; // = GPIO27
 #error "Board not supported"
 #endif
 
+// *** IMPORTANT ***
+// Make sure the SIGNAL_PIN value matches your setup, and that the
+// second parameter is true  only if the time signal is inverted 
 MsfListener msfListener(SIGNAL_PIN, true);
 RTC_DS3231 rtc;
 

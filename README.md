@@ -5,13 +5,12 @@ The **MsfListener** library listens for data from a demodulated MSF time signal 
 - An effective adaptive noise filter to improve success rate
 - Synchronous or Asynchronous mode
 - Additional I/O options as follows:
-  - Enable - Allow the library to enable and disable the MSF receiver module as needed
-  - Monitor - Allow the filtered pulses to be output to a pin
-  - Sync - For maximum accuracy send out a sync pulse at the start of the minute for which the data is valid. ( Practical experimentation reveals that decent accuracy is achieved in this way, with the sync pulse being typically triggered 12-24ms before the new minute commences )
+  - **Enable** - Allow the library to enable and disable the MSF receiver module as needed
+  - **Monitor** - Allow the filtered pulses to be output to a pin
+  - **Sync** - For maximum accuracy send out a sync pulse at the start of the minute for which the data is valid. ( Practical experimentation reveals that decent accuracy is achieved in this way, with the sync pulse being typically triggered 12-24ms before the new minute commences )
 - When the listener is actively recording valid data, this status can be observed via **getTrackingStatus()** method.
 - Data is checked for parity errors
-- Resulting data includes all the important fields and
-  provides multiple format options including **tm** and **Unix epoch timestamp**
+- Resulting data includes all the important time and date fields (_Note that DUT data is ignored_). Multiple format options are supported, including **tm** and **Unix epoch timestamp**
 
 Author: Tony Brophy
 
@@ -19,9 +18,9 @@ Author: Tony Brophy
 
 The library has been tested on the Arduino platform for the following microcontrollers:
 
-- Uno, Nano
-- ATtiny1624
-- ESP32 Devkit V1
+- **Uno, Nano**
+- **ATtiny1624**
+- **ESP32 Devkit V1**
 
 Other AVR boards such as the Mega are expected to work
 

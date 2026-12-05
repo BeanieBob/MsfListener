@@ -49,6 +49,9 @@ const int8_t SYNC_PIN = 27; // = GPIO27
 #error "This example is only for ESP32."
 #endif
 
+// *** IMPORTANT ***
+// Make sure the SIGNAL_PIN value matches your setup, and that the
+// second parameter is true  only if the time signal is inverted 
 MsfListener msfListener(SIGNAL_PIN, true);
 
 const char* const WEEKDAYS[] = {
