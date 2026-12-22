@@ -57,7 +57,6 @@ void MsfListener::setSyncPin(uint8_t syncPin)
 void MsfListener::startListening()
 {
   this->setupIO();
-  // configureTimeZone(); TB-
   MsfListenerHal::startHardwareTimer(__tickAt1KHz);
 }
 
@@ -204,6 +203,10 @@ uint16_t MsfListener::getAttemptNumber()
   return this->_attemptNumber;
 }
 
+uint16_t MsfListener::getPacketErrorCode(){
+  return this->_packetErrorCode;
+}
+
 void ISR_ATTR MsfListener::__tickAt1KHz()
 {
   if (_instance != nullptr)
@@ -285,6 +288,7 @@ void ISR_ATTR MsfListener::takeSample()
         this->_packetSynced = true;
         this->_secondsIndex = 0;
         this->_packetErrorDetected = false;
+        this->_packetErrorCode = 0;
       }
       this->_currentState = StateSeeking;
       return;
@@ -328,10 +332,12 @@ void ISR_ATTR MsfListener::takeSample()
     {
       this->_msfDataPacket.setData(this->_bit_A_buffer, this->_bit_B_buffer);
       this->_packetErrorDetected = !this->_msfDataPacket.parityCheck();
+      this->_packetErrorCode = this->_packetErrorDetected ? 1 : 0;
     }
 
     if (this->_packetErrorDetected)
     {
+      this->_packetErrorCode = (this->_secondsIndex * 1000) + this->_pulseDuration;
       this->_packetSynced = false;
       this->_currentState = StateSeeking;
       bool isLastAttempt = (this->_maxAttempts != 0) &&

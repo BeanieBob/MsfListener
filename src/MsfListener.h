@@ -147,6 +147,15 @@ class MsfListener
     bool getTrackingStatus();
 
     /**
+     * @brief Gets the Packet Error Code
+     * 
+     * @return uint16_t. The packet error code provides diagnostic information in the case of errors as follows:
+     * Error Code = 1: The packet has failed the parity check.
+     * Error Code > 1000: Last three digits reveal the erroneous detected pulse width (ms). Preceding digits reveals the pulse index (1-59).
+     */
+    uint16_t getPacketErrorCode();
+
+    /**
      * @brief System plumbing to control operation of the timing interupt required for signal sampling
      * 
      * @note For internal operation only. Do not call this method from the main application 
@@ -186,6 +195,7 @@ class MsfListener
     int8_t _weightedSignal = 0;
     volatile bool _filteredSignal;
     bool _packetErrorDetected;
+    uint16_t _packetErrorCode;
     bool _packetReady;
 
     // Decoded Time Packet Buffer
