@@ -5,12 +5,11 @@
  *
  */
 #pragma once
-#include "Arduino.h"
-#include <time.h>
+#include <stdint.h>
 
 /**
  * @brief The MsfDataPacket class provides parity checks and data extraction methods
- * for an MSF data packet
+ * for an MSF data packet. All data, as transmitted, represents Civil Time
  */
 class MsfDataPacket {
 public:
@@ -65,7 +64,7 @@ public:
      * @brief Extracts the value for Hour
      * 
      * @return uint8_t 
-     * @note Civil time is returned, not UTC. Range is 0-23
+     * @note Range is 0-23
      */
     uint8_t getHour();
 
@@ -91,37 +90,14 @@ public:
      */
     bool getDaylightSavingTimeChangePending();
 
-    /**
-     * @brief Gets a tm struct populated with extracted date and time information
-     * 
-     * @return tm 
-     */
-    tm getTimeInfo();
-
-    /**
-     * @brief Gets the Epoch Timestamp for the extracted date and time information
-     * 
-     * @return time_t 
-     */
-    time_t getEpochTimestamp();
-
-    /**
-     * @brief Gets the Day Of Year for the extracted date
-     * 
-     * @return uint16_t 
-     * @note Range is 0-365 where 0 is Jan 1st
-     */
-    uint16_t getDayOfYear();
-
 private:
     uint8_t _bufferA[8]; // Packed array - each byte holds 8 bits of data 
-    uint8_t _bufferB[8]; // Packed array - each byte holds 8 bits of data 
-    time_t _cachedEpochValue = 0;
+    uint8_t _bufferB[8]; // Packed array - each byte holds 8 bits of data
 
     bool readBit(const uint8_t buffer[], const uint8_t bitIndex);
 
-    uint8_t getBcdValueFromStreamA(uint8_t leastSignificantBitIndex, uint8_t length = 4);
+    uint8_t getBcdValueFromStreamA(uint8_t leastSignificantBitIndex, uint8_t length);
 
-    bool getParityStatus(uint8_t leastSignificantBitIndex, uint8_t length = 4);
+    bool getParityStatus(uint8_t leastSignificantBitIndex, uint8_t length);
 
 };

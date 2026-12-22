@@ -5,10 +5,9 @@
  *
  */
 
-#include "Arduino.h"
 #include "MsfListener.h"
-#include "MsfDataPacket.h"
-#include "MsfListener_Hal.h"
+#include "MsfListenerHal.h"
+#include "DateUtility.h"
 
 const uint8_t LEVEL_BUFFER = 20;
 const uint8_t HYSTERESIS = 20;
@@ -58,11 +57,12 @@ void MsfListener::setSyncPin(uint8_t syncPin)
 void MsfListener::startListening()
 {
   this->setupIO();
-  configureTimeZone();
-  startHardwareTimer(__tickAt1KHz);
+  // configureTimeZone(); TB-
+  MsfListenerHal::startHardwareTimer(__tickAt1KHz);
 }
 
-void ISR_ATTR MsfListener::writeToBuffer(uint8_t buffer[], uint8_t bitIndex, bool value) {
+void ISR_ATTR MsfListener::writeToBuffer(uint8_t buffer[], uint8_t bitIndex, bool value)
+{
   if (value)
     buffer[bitIndex / 8] |= (1 << (bitIndex % 8));
   else
@@ -75,7 +75,7 @@ void ISR_ATTR MsfListener::stopListening()
   {
     return; // Already stopped
   }
-  stopHardwareTimer();
+  MsfListenerHal::stopHardwareTimer();
 
   // Deactivate enable
   if (this->_enablePinSet)
@@ -116,6 +116,7 @@ bool MsfListener::grab(uint8_t maxAttempts, bool synchronous)
 
   this->_currentState = StateSeeking;
   this->_packetSynced = false;
+  this->_dataCached = false;
 
   this->startListening();
 
@@ -142,30 +143,60 @@ bool MsfListener::hasJustCompleted()
 
 MsfData MsfListener::getData()
 {
-  MsfData data;
-  data.isValid = this->_currentState == StateDataReady;
-  data.year = this->_msfDataPacket.getYear();
-  data.month = this->_msfDataPacket.getMonth();
-  data.dayOfMonth = this->_msfDataPacket.getDay();
-  data.dayOfWeek = this->_msfDataPacket.getDayOfWeek();
-  data.dayOfYear = this->_msfDataPacket.getDayOfYear();
-  data.hour = this->_msfDataPacket.getHour();
-  data.minute = this->_msfDataPacket.getMinute();
-  data.isDst = this->_msfDataPacket.getDaylightSavingTimeFlag();
-  data.isDstChangePending = this->_msfDataPacket.getDaylightSavingTimeChangePending();
-  data.timeInfo = this->_msfDataPacket.getTimeInfo();
-  data.epochTimestamp = this->_msfDataPacket.getEpochTimestamp();
-  return data;
+  this->_data.isValid = this->_currentState == StateDataReady;
+  this->_data.isDst = this->_msfDataPacket.getDaylightSavingTimeFlag();
+  this->_data.isDstChangePending = this->_msfDataPacket.getDaylightSavingTimeChangePending();
+  this->_data.year = this->_msfDataPacket.getYear();
+  this->_data.month = this->_msfDataPacket.getMonth();
+  this->_data.dayOfMonth = this->_msfDataPacket.getDay();
+  this->_data.dayOfWeek = this->_msfDataPacket.getDayOfWeek();
+  this->_data.hour = this->_msfDataPacket.getHour();
+  this->_data.minute = this->_msfDataPacket.getMinute();
+  this->_dataCached = true;
+  return this->_data;
 }
 
 tm MsfListener::getTimeInfo()
 {
-  return this->getData().timeInfo;
+  if (!this->_dataCached)
+    this->getData();
+
+  tm timeinfo;
+  timeinfo.tm_year = this->_data.year - 1900; // Years since 1900
+  timeinfo.tm_mon = this->_data.month - 1;    //  Months since January (0-11)
+  timeinfo.tm_mday = this->_data.dayOfMonth;
+  timeinfo.tm_hour = this->_data.hour;
+  timeinfo.tm_min = this->_data.minute;
+  timeinfo.tm_sec = 0;
+  timeinfo.tm_wday = this->_data.dayOfWeek;
+  timeinfo.tm_isdst = this->_data.isDst ? 1 : 0;
+  timeinfo.tm_yday = DateUtility::dayOfTheYear(this->_data.year, this->_data.month, this->_data.dayOfMonth);
+  return timeinfo;
+}
+
+tmElements_t MsfListener::getTmElements()
+{
+  if (!this->_dataCached)
+    this->getData();
+
+  tmElements_t tmElements;
+  tmElements.Year = this->_data.year - 1970;
+  tmElements.Month = this->_data.month;
+  tmElements.Day = this->_data.dayOfMonth;
+  tmElements.Hour = this->_data.hour;
+  tmElements.Minute = this->_data.minute;
+  tmElements.Second = 0;
+  tmElements.Wday = this->_data.dayOfWeek + 1; // 1 = Sunday
+  return tmElements;
 }
 
 time_t MsfListener::getEpochTimestamp()
 {
-  return this->getData().epochTimestamp;
+  tmElements_t tmElements = this->getTmElements();
+  time_t epochValue = makeTime(tmElements);
+  if (this->_data.isDst)
+    epochValue -= SECS_PER_HOUR;
+  return epochValue;
 }
 
 uint16_t MsfListener::getAttemptNumber()
@@ -227,15 +258,18 @@ void ISR_ATTR MsfListener::takeSample()
     // Ignore DUT1 codes which can cause decoding issues when AB = 01.
     if (this->_secondsIndex < 17)
     {
-      // Wait until DUT1 code has passed 
+      // Wait until DUT1 code has passed
       if (this->_pulseDuration > 500)
       {
         this->_secondsIndex++;
         this->_currentState = StateSeeking;
       }
-    } else {
+    }
+    else
+    {
       // Look for a Falling Edge
-      if (previousfilteredSignal && !this->_filteredSignal){
+      if (previousfilteredSignal && !this->_filteredSignal)
+      {
         this->_currentState = StateValidating;
       }
     }
@@ -262,7 +296,7 @@ void ISR_ATTR MsfListener::takeSample()
     this->_secondsIndex++;
     if (this->_secondsIndex > 59)
       this->_secondsIndex = 0; // Overflow safety
-    
+
     pulseType = Pulse_ERROR;
     if (this->_pulseDuration >= 100 && this->_pulseDuration <= (100 + PULSE_END_TOLERANCE))
       pulseType = Pulse_00;
@@ -270,7 +304,7 @@ void ISR_ATTR MsfListener::takeSample()
       pulseType = Pulse_10;
     if (this->_pulseDuration >= 300 && this->_pulseDuration <= (300 + PULSE_END_TOLERANCE))
       pulseType = Pulse_11;
-    
+
     this->writeToBuffer(this->_bit_A_buffer, this->_secondsIndex, false);
     this->writeToBuffer(this->_bit_B_buffer, this->_secondsIndex, false);
     switch (pulseType)
@@ -305,7 +339,7 @@ void ISR_ATTR MsfListener::takeSample()
       if (isLastAttempt)
       {
         this->stopListening();
-        this->_hasJustCompleted = true;         
+        this->_hasJustCompleted = true;
       }
       else
       {

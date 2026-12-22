@@ -4,8 +4,9 @@
  * @brief Implementation file for the MsfDataPacket class which manages time signal data
  *
  */
+#include <string.h>
 #include "MsfDataPacket.h"
-#include "MsfListener_Hal.h"
+#include "MsfListenerHal.h"
 
 const uint16_t CENTURY = 2000;
 
@@ -13,7 +14,6 @@ void ISR_ATTR MsfDataPacket::setData(const uint8_t a[], const uint8_t b[])
 {
     memcpy(this->_bufferA, a, 8);
     memcpy(this->_bufferB, b, 8);
-    this->_cachedEpochValue = 0;
 }
 
 bool ISR_ATTR MsfDataPacket::parityCheck()
@@ -66,44 +66,12 @@ uint8_t MsfDataPacket::getMinute()
 
 bool MsfDataPacket::getDaylightSavingTimeFlag()
 {
-    return this->_bufferB[58];
+    return this->readBit(this->_bufferB, 58);
 }
 
 bool MsfDataPacket::getDaylightSavingTimeChangePending()
 {
-    return this->_bufferB[53];
-}
-
-tm MsfDataPacket::getTimeInfo()
-{
-    tm timeinfo;
-    timeinfo.tm_year = this->getYear() - 1900; // Years since 1900
-    timeinfo.tm_mon = this->getMonth() - 1;    //  Months since January (0-11)
-    timeinfo.tm_mday = this->getDay();
-    timeinfo.tm_hour = this->getHour();
-    timeinfo.tm_min = this->getMinute();
-    timeinfo.tm_sec = 0;
-    processDaylightSavingTime(&timeinfo, this->getDaylightSavingTimeFlag());
-    this->_cachedEpochValue = mktime(&timeinfo); // This will populate remaining fields and return epoch value
-    return timeinfo;
-}
-
-time_t MsfDataPacket::getEpochTimestamp()
-{
-    if (this->_cachedEpochValue == 0)
-        this->getTimeInfo();
-    time_t epochTimestamp = this->_cachedEpochValue;
-
-#ifdef UNIX_OFFSET
-    epochTimestamp += UNIX_OFFSET;
-#endif
-
-    return epochTimestamp;
-}
-
-uint16_t MsfDataPacket::getDayOfYear()
-{
-    return this->getTimeInfo().tm_yday;
+    return this->readBit(this->_bufferB, 53);
 }
 
 bool MsfDataPacket::readBit(const uint8_t buffer[], const uint8_t bitIndex)

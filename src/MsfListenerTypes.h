@@ -6,8 +6,7 @@
  */
 #pragma once
 
-#include "Arduino.h"
-#include <time.h>
+#include <stdint.h>
 
 /**
  * @brief ListeningState enum defines the States of the decoding machine when interpreting the MSF signal
@@ -35,7 +34,7 @@ typedef enum
 } PulseType;
 
 /**
- * @brief MsfData struct holds the decoded data and time data from an MSF data packet
+ * @brief MsfData struct holds the decoded date and time data from an MSF data packet
  *
  */
 struct MsfData
@@ -45,11 +44,8 @@ struct MsfData
   uint8_t month;
   uint8_t dayOfMonth;
   uint8_t dayOfWeek;
-  uint16_t dayOfYear;
   uint8_t hour;
   uint8_t minute;
   bool isDst;
   bool isDstChangePending;
-  tm timeInfo;
-  time_t epochTimestamp;
 };

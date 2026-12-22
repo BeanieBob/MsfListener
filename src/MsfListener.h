@@ -5,7 +5,9 @@
  * 
  */
 #pragma once
-#include "Arduino.h"
+#include <Arduino.h>
+#include <time.h>
+#include <TimeLib.h>
 #include "MsfListenerTypes.h"
 #include "MsfDataPacket.h"
 
@@ -94,20 +96,26 @@ class MsfListener
     MsfData getData();
 
     /**
-     * @brief Gets the Time Info object for the current time data as supported in standard C library
+     * @brief Gets the Time Info object for the current (civil) time data as supported in standard C library
      * 
      * @return tm 
      */
     tm getTimeInfo();
 
     /**
-     * @brief Gets the Epoch Timestamp for the current time data
+     * @brief Gets the current (civil) time data as the struct supported in TimeLib.h
+     * 
+     * @return tmElements_t 
+     */
+    tmElements_t getTmElements();
+
+    /**
+     * @brief Gets the Epoch Timestamp for the current (UTC) time data
      * 
      * @return time_t
-     * 
      * @note This is always UTC 
      */
-    time_t getEpochTimestamp();
+    time_t getEpochTimestamp();    
 
     /**
      * @brief Gets the Attempt Count after the latest data grab
@@ -183,6 +191,8 @@ class MsfListener
     // Decoded Time Packet Buffer
     uint8_t _bit_A_buffer[8];
     uint8_t _bit_B_buffer[8];
+    MsfData _data;
+    bool _dataCached;
 
     void setupIO();
 
