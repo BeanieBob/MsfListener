@@ -1,7 +1,7 @@
 /**
  * @file DateConversion.h
  * @author Tony Brophy
- * @brief Header file for the DateConversion class which provides date conversion functionality 
+ * @brief Header file for the DateConversion namespace
  *
  */
 #pragma once
@@ -9,13 +9,9 @@
 #include <time.h>
 #include <TimeLib.h>
 
-/**
- * @brief The DateConversion class provides functions to convert between multiple common date representations
- */
-class DateConversion {
-public:
+namespace DateConversion {
 
-/**
+    /**
      * @brief Utility to copy the date and time fields from a tmElements_t type to a tm type representation
      * 
      * @param tmElements The date and time being transformed
@@ -35,7 +31,7 @@ public:
      * @return tm
      * @note Supplied Date and Time must be UTC. All tm fields in the return value are populated.
      */
-    tm applyCivilTimeConversion(tmElements_t &tmElements, uint8_t &dstStatus);
+    tm applyCivilTimeConversion(tmElements_t &tmElements, int8_t &dstStatus);
 
     /**
      * @brief Utility to provide Civil Time representation in both tm and tmElements_t type structs
@@ -48,6 +44,6 @@ public:
      * @note Supplied Date and Time must be UTC. The input value of tm_isDst is ignored in favour of the 
      * dstStatus paramter. All tm fields in the modified value are populated.
      */    
-    tmElements_t applyCivilTimeConversion(tm &tmInfo, uint8_t &dstStatus);
+    tmElements_t applyCivilTimeConversion(tm &tmInfo, int8_t &dstStatus);
 
-};
+}
