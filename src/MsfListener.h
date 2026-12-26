@@ -155,6 +155,8 @@ class MsfListener
      */
     uint16_t getPacketErrorCode();
 
+    void __testStub(uint8_t a[], bool isDst = false);
+
     /**
      * @brief System plumbing to control operation of the timing interupt required for signal sampling
      * 

@@ -207,6 +207,17 @@ uint16_t MsfListener::getPacketErrorCode(){
   return this->_packetErrorCode;
 }
 
+void MsfListener::__testStub(uint8_t a[], bool isDst){
+  this->_dataCached = false;
+  this->_bit_B_buffer[7] = isDst ? 0x04 : 0x00;
+  this->_msfDataPacket.setData(a, this->_bit_B_buffer);
+  this->_attemptNumber = 1;
+  this->_packetErrorDetected = false;
+  this->_packetErrorCode = this->_msfDataPacket.parityCheck() ? 0 : 1;
+  this->_currentState = StateDataReady;
+  this->_hasJustCompleted = true;
+};
+
 void ISR_ATTR MsfListener::__tickAt1KHz()
 {
   if (_instance != nullptr)
