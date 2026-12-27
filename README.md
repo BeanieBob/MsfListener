@@ -34,7 +34,7 @@ To get the latest decoded time signal data from Anthorn,
 the **grab()** method is called on the **MsfListener** object.
 Basic usage is shown below for the synchronous and asynchronous modes of operation.
 
-```Arduino
+```cpp
 #include <avr/io.h>
 #include <MsfListener.h>
 
@@ -59,7 +59,7 @@ void loop() {
 
 The asychronous option allows the microcontroller to perform other tasks while the latest time data is being sought.
 
-```Arduino
+```cpp
 #include <avr/io.h>
 #include <MsfListener.h>
 
@@ -100,7 +100,7 @@ The library source header **MsfListener.h** contains documentation which provide
 
 Several date related utilities and format conversions are exposed in the **DateUtility** and **DateConversion** namespaces.
 
-``` cpp
+```cpp
 #include <DateUtility.h>
 #include <DateConversion.h>
 ```
