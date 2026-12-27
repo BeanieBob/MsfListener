@@ -29,7 +29,7 @@
       * Data acquisition can take up to two minutes
       * The internal ESP32 RTC time displayed will continue to be incorrect in the meantime
       * Acquired valid data will be displayed in the Serial Monitor.
-      * The internal ESP32 RTC displayed time should now be accurately set
+      * The internal ESP32 RTC displayed time (UTC) should now be accurately set
 
 
     2026-10-18  Tony Brophy
@@ -37,6 +37,7 @@
 */
 
 #include <MsfListener.h>
+#include <DateConversion.h>
 
 #if defined(ARDUINO_ARCH_ESP32)
 const int8_t SIGNAL_PIN = 14; // = GPIO14
@@ -64,19 +65,23 @@ const char* const WEEKDAYS[] = {
   " Saturday"
 };
 
-void displayDateTime(tm timeInfo)
+void displayDateTime(const tmElements_t &tm)
 {
   char datestring[50];
-  snprintf(datestring, sizeof(datestring),
-           "%16s, %02u/%02u/%04u %02u:%02u:%02u",
-           WEEKDAYS[timeInfo.tm_wday],
-           timeInfo.tm_mday, timeInfo.tm_mon + 1, timeInfo.tm_year + 1900,
-           timeInfo.tm_hour, timeInfo.tm_min, timeInfo.tm_sec);
+  snprintf(
+    datestring,
+    sizeof(datestring),
+    "%16s, %02u/%02u/%04u %02u:%02u:%02u",
+    WEEKDAYS[tm.Wday-1],
+    tm.Day,
+    tm.Month,    
+    tmYearToCalendar(tm.Year),
+    tm.Hour,
+    tm.Minute,
+    tm.Second);        
   Serial.println();
-  Serial.print("  Date & Time: ");
+  Serial.print("  Date & Time (UTC): ");
   Serial.println(datestring);
-  Serial.print("  Daylight Savings?:     ");
-  Serial.println(timeInfo.tm_isdst ? "Y" : "N");
 }
 
 void setup()
@@ -93,11 +98,14 @@ uint8_t msfAlert = 0;
 void loop()
 {
   //----------------- Print RTC Time every second
-  struct tm timeinfo;
-  if (getLocalTime(&timeinfo))
+  tm rtcTm;
+  tmElements_t rtcUtc;
+  if (getLocalTime(&rtcTm))
   {
+    uint8_t dst = 0;
+    rtcUtc = DateConversion::applyCivilTimeConversion(rtcTm, dst);
     Serial.print("ESP32 RTC: ");
-    displayDateTime(timeinfo);
+    displayDateTime(rtcUtc);
     Serial.println();
   }
 
@@ -118,14 +126,17 @@ void loop()
     Serial.println();
     if (data.isValid)
     {
+      time_t msfEpochTimestamp = msfListener.getEpochTimestamp();
       Serial.println(F("-- Successfully obtained MSF time data."));
       Serial.print("MSF: ");
-      displayDateTime(data.timeInfo);
+      tmElements_t msfUtc;
+      breakTime(msfEpochTimestamp, msfUtc);
+      displayDateTime(msfUtc);
       Serial.println();
-      Serial.println("-- Adjusting Internal RTC ...");
+      Serial.println("-- Adjusting External RTC ...");
       Serial.println();
       struct timeval timeValue;
-      timeValue.tv_sec = data.epochTimestamp;
+      timeValue.tv_sec = msfEpochTimestamp;
       timeValue.tv_usec = 0;
       settimeofday(&timeValue, nullptr);
     }
