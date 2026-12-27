@@ -26,7 +26,7 @@ Other AVR boards such as the Mega are expected to work
 
 ## Dependencies
 
-- No dependencies
+- paulstoffregen/Time @ ^1.6.1
 
 ## Usage
 
@@ -90,9 +90,17 @@ void loop() {
 
 ```
 
-The examples folder includes more complete demonstrations with Serial output. One of the
-examples includes time correction for the DS3231 Real Time Clock.
+The examples folder includes more complete demonstrations with accompanying Serial output including interfacing with the DS3231 Real Time Clock.
 
 ---
 
 The library source header **MsfListener.h** contains documentation which provides further insight into the available functionality.
+
+## Utility Functions
+
+Several date related utilities and format conversions are exposed in the **DateUtility** and **DateConversion** namespaces.
+
+``` cpp
+#include <DateUtility.h>
+#include <DateConversion.h>
+```
