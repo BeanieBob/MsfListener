@@ -5,22 +5,20 @@ char buffer[bufferLength];
 
 MsfListener msfListener(SIGNAL_PIN, true);
 RTC_DS3231 rtc;
-bool rtcDetected = false;
+bool hasInternalRtc = false;
 
 void Test_DetectRtc()
 {
-    tm rtcTm;
-
-#if defined(ARDUINO_ARCH_ESP32)    
-    rtcDetected = getLocalTime(&rtcTm);
+#if defined(ARDUINO_ARCH_ESP32)
+    hasInternalRtc = true;
+    struct timeval timeValue;
+    gettimeofday(&timeValue, NULL);
+    time_t rtcEpochTime = timeValue.tv_sec;
+    tmElements_t rtcTmElements;
+    breakTime(rtcEpochTime, rtcTmElements);
+    formatTimeElements(rtcTmElements, buffer, bufferLength, "RTC  INIT: ");
+    TEST_MESSAGE(buffer);
 #endif
-    if (rtcDetected)
-    {
-        int8_t dstStatus = -1;
-        tmElements_t civilTmElements = DateConversion::applyCivilTimeConversion(rtcTm, dstStatus);
-        formatTimeElements(civilTmElements, buffer, bufferLength, "RTC Civil Time: ");
-        TEST_MESSAGE(buffer);
-    }
 }
 
 void Test_SetAndReadInternalRTC()
@@ -65,7 +63,7 @@ void setup()
     delay(3000);
     RUN_TEST(Test_DetectRtc);
 
-    if (!rtcDetected){
+    if (!hasInternalRtc){
         TEST_MESSAGE("No Internal RTC on this board.");
         UNITY_END();
     }

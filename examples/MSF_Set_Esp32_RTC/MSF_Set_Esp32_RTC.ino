@@ -93,22 +93,19 @@ void setup()
   delay(3000); /* Allow time for Serial Monitor to open */
 }
 
+struct timeval timeValue;
 uint8_t msfAlert = 0;
 
 void loop()
 {
   //----------------- Print RTC Time every second
-  tm rtcTm;
   tmElements_t rtcUtc;
-  if (getLocalTime(&rtcTm))
-  {
-    uint8_t dst = 0;
-    rtcUtc = DateConversion::applyCivilTimeConversion(rtcTm, dst);
-    Serial.print("ESP32 RTC: ");
-    displayDateTime(rtcUtc);
-    Serial.println();
-  }
-
+  gettimeofday(&timeValue, NULL);
+  breakTime(timeValue.tv_sec, rtcUtc);
+  Serial.print("ESP32 RTC: ");
+  displayDateTime(rtcUtc);
+  Serial.println();
+  
   // ------------- Try to get MSF data every 3 minutes
   if (msfAlert == 0)
   {
@@ -134,8 +131,7 @@ void loop()
       displayDateTime(msfUtc);
       Serial.println();
       Serial.println("-- Adjusting External RTC ...");
-      Serial.println();
-      struct timeval timeValue;
+      Serial.println();      
       timeValue.tv_sec = msfEpochTimestamp;
       timeValue.tv_usec = 0;
       settimeofday(&timeValue, nullptr);
