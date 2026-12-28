@@ -32,7 +32,7 @@ void Test_ListenerCanReceive()
 
 void Test_ListenerDiagnosticsOK()
 {
-    TEST_ASSERT_EQUAL_INT16_MESSAGE(0, msfListener.getPacketErrorCode(), "Diagnostics error.");
+    TEST_ASSERT_EQUAL_UINT16_MESSAGE(0, msfListener.getPacketErrorCode(), "Diagnostics error.");
 }
 
 void Test_ListenerDataIsCorrect()
