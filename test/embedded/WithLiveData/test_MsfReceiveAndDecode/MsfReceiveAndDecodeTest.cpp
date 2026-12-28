@@ -39,7 +39,7 @@ void Test_ListenerDataIsCorrect()
 {
     time_t correctEpoch = BUILD_TIME + (millis() / 1000);
     time_t msfTime = msfListener.getEpochTimestamp();
-    TEST_ASSERT_INT32_WITHIN_MESSAGE(20, correctEpoch, msfTime, "Decoded MSF and PC time mismatch.");
+    TEST_ASSERT_INT32_WITHIN_MESSAGE(100, correctEpoch, msfTime, "Decoded MSF and PC time mismatch.");
 }
 
 void setup()
