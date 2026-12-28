@@ -31,28 +31,30 @@ void Test_SetAndReadInternalRTC()
     formatTimeElements(civilTmElements, buffer, bufferLength, "MSF Time: ");
     TEST_MESSAGE(buffer);
  
-    time_t msfEpochTime = msfListener.getEpochTimestamp();
+    time_t msfEpochTimestamp = msfListener.getEpochTimestamp();
     struct timeval timeValue;
-    timeValue.tv_sec = data.epochTimestamp;
+    timeValue.tv_sec = msfEpochTimestamp;
     timeValue.tv_usec = 0;
-    settimeofday(&timeValue, nullptr);
+    settimeofday(&timeValue, nullptr); // Setting internal RTC
+
     delay(3000);
-    tm rtcTm;
-    getLocalTime(&rtcTm); // This will be UTC
-    tmElements_t rtcEmElements = DateConversion::applyCivilTimeConversion(rtcTm, 0); // Straight Conversion, UTC
+    gettimeofday(&timeValue, NULL); // This will always be UTC
+    time_t rtcEpochTime = timeValue.tv_sec;
+    tmElements_t rtcTmElements;
+    breakTime(rtcEpochTime, rtcTmElements);
     formatTimeElements(rtcTmElements, buffer, bufferLength, "RTC   UTC: ");
     TEST_MESSAGE(buffer);
-    time_t rtcEpochTime = makeTime(rtcEmElements);
-    TEST_ASSERT_INT32_WITHIN_MESSAGE(1, rtcEpochTime, msfEpochTime+3, "RTC not set or not running.");
+    
+    TEST_ASSERT_INT32_WITHIN_MESSAGE(1, rtcEpochTime, msfEpochTimestamp+3, "RTC not set or not running.");
 
-    int8_t dst = -1;
-    tmElements_t civilTmElements = rtcTmElements;
-    DateConversion::applyCivilTimeConversion(civilTmElements, dst);
+    civilTmElements = rtcTmElements;
+    int8_t dstStatus = -1;
+    DateConversion::applyCivilTimeConversion(civilTmElements, dstStatus);
     formatTimeElements(civilTmElements, buffer, bufferLength, "RTC CIVIL: ");
     TEST_MESSAGE(buffer);
 
     // For this test, mock msf data must observe range  1 < HOUR < 23
-    uint8_t civilHour = msfDst ? (utcTmElements.Hour + 1) : utcTmElements.Hour;
+    uint8_t civilHour = msfDst ? (rtcTmElements.Hour + 1) : rtcTmElements.Hour;
     TEST_ASSERT_EQUAL_UINT8_MESSAGE( civilTmElements.Hour, civilHour, "BST hour difference incorrect.");
 #endif    
 }
