@@ -98,9 +98,12 @@ The library source header **MsfListener.h** contains documentation which provide
 
 ## Utility Functions
 
-Several date related utilities and format conversions are exposed in the **DateUtility** and **DateConversion** namespaces.
+Several date related utilities and format conversions are exposed in the **DateUtility** and **DateConversion** namespaces. 
 
 ```cpp
 #include <DateUtility.h>
 #include <DateConversion.h>
 ```
+
+These late additions to the library were deemed necessary to avoid the many frustrations experienced when
+attempting to workaround TZ and epoch inconsitencies and side-effects.
